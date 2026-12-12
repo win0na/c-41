@@ -16,6 +16,9 @@ The repository is a Swift package plus a vendored engine:
 - `C41Catalog` wraps GRDB, XMP, file bookmarks, and folder watching.
 - `C41Engine` is the only Swift module that calls Rust. It wraps the UniFFI
   session, command calls, render jobs, and error mapping.
+
+The package ships `C41App`, `C41UI`, and `C41Engine` today. The feature modules
+join as their views land.
 - `engine/` is a git submodule at a pinned LightCraft revision. Local patches
   live in `patches/` and are rebased when the pin moves.
 - `ffi/` holds `c41-ffi`, a small crate with its own workspace. It depends on

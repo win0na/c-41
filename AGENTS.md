@@ -24,9 +24,9 @@ The repository and app name are `c41`, lowercase.
 - The Rust tests for the vendored LightCraft crates under `engine/`.
 - `./scripts/parity.sh` for the film table path.
 
-The Swift and docs gates join when those targets exist: `swift-format lint
---strict`, `swift test`, `xcodegen generate` with the `simbox` build, then the
-docs budget and Vale at error level.
+The Swift app builds with `anix ios build`. The remaining gates join
+`scripts/check.sh` as they land: `swift-format lint --strict`, `swift test` for
+`C41Engine`, and the docs budget with Vale at error level.
 
 `./scripts/check.sh --fast` skips the engine tests and the parity harness. Use
 it while editing, and run the full gate before the final commit. Run the narrow
@@ -56,8 +56,9 @@ To exercise the CLI reference, build `lightcraft-cli` and run
   iPhone.
 - Xcode 26.6 is the only toolchain. Do not add a 27.x dependency or project
   setting.
-- XcodeGen reads `project.yml`. The generated `.xcodeproj` is ignored and
-  regenerated for signing and device builds.
+- `Package.swift` and `xtool.yml` drive the simulator build through `anix ios`.
+  XcodeGen reads `project.yml` for the signing build. The generated `.xcodeproj`
+  is ignored.
 - `anix ios` drives `simbox` and `xtool` on Linux, and native Xcode on macOS.
 - A simulator screenshot or a recorded interaction is the evidence for UI work.
   A build that passes is not.

@@ -11,6 +11,12 @@ builds and signs device builds.
 
 [Architecture](docs/architecture.md) · [Writing docs](docs/writing.md)
 
+## Build
+
+```sh
+anix ios build
+```
+
 ## License
 
 MIT OR Apache-2.0. The app uses the open-source LightCraft engine; its license

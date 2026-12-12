@@ -3,8 +3,11 @@
 .build/
 DerivedData/
 .simbox/
+.swiftpm/
+xtool/
 *.xcodeproj/
 *.xcworkspace/
 *.xcuserstate
 .DS_Store
 /target/
+.bsp/
