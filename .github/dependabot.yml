@@ -16,3 +16,8 @@ updates:
       cargo:
         patterns:
           - "*"
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
