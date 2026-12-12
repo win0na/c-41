@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      simulator: ${{ steps.filter.outputs.simulator }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            simulator:
+              - 'Sources/**'
+              - 'Tests/**'
+              - 'UITests/**'
+              - 'project.yml'
+              - 'Package.swift'
+              - 'Package.resolved'
+              - 'engine/**'
+              - 'scripts/**'
+              - '.github/workflows/ci.yml'
+
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
+        with:
+          swift-version: "6.4"
+      - name: Show the toolchain
+        run: |
+          swift --version
+          cargo --version
+          rustc --version
+      - name: Install swift-format
+        run: |
+          git clone -q --depth 1 --branch 604.0.0 \
+            https://github.com/swiftlang/swift-format "$RUNNER_TEMP/swift-format"
+          test "$(git -C "$RUNNER_TEMP/swift-format" rev-parse HEAD)" = \
+            15d7877c6b32926948f6520f0156657945955ea3
+          swift build -c release \
+            --package-path "$RUNNER_TEMP/swift-format" \
+            --product swift-format
+          echo "$RUNNER_TEMP/swift-format/.build/release" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .build
+          key: swift-${{ runner.os }}-${{ hashFiles('Package.swift') }}
+          restore-keys: swift-${{ runner.os }}-
+      - name: Install Vale
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/vale.tar.gz" \
+            https://github.com/vale-cli/vale/releases/download/v3.31.0/vale_3.31.0_Linux_64-bit.tar.gz
+          echo "78a1eb4c3ba135e90867cad31d4c3833aa14fb996a1ac1c8c15b1bdadf95c407  $RUNNER_TEMP/vale.tar.gz" \
+            | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/vale.tar.gz" -C /usr/local/bin vale
+          vale --version
+      - name: Run the gate
+        run: ./scripts/check.sh
+
+  simulator:
+    name: simulator
+    needs: changes
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - name: Skip the simulator for docs-only changes
+        if: needs.changes.outputs.simulator != 'true'
+        run: echo 'docs-only change; no simulator run'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.simulator == 'true'
+        with:
+          submodules: recursive
+      - name: Select Xcode 27.2
+        if: needs.changes.outputs.simulator == 'true'
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode.txt"
+          grep -q '^Xcode 27.2$' "$RUNNER_TEMP/xcode.txt"
+      - name: Install XcodeGen 2.49.1
+        if: needs.changes.outputs.simulator == 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $RUNNER_TEMP/xcodegen.zip" \
+            | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          sudo cp -R "$RUNNER_TEMP/xcodegen/xcodegen/." /usr/local/
+          xcodegen --version
+      - name: Generate the project
+        if: needs.changes.outputs.simulator == 'true'
+        run: xcodegen generate --spec project.yml
+      - name: Resolve the iPad
+        if: needs.changes.outputs.simulator == 'true'
+        id: destination
+        run: |
+          UDID=$(xcrun simctl list devices --json \
+            | jq -r '.devices | to_entries[]
+                | select(.key | test("iOS-27-2$"))
+                | .value[] | select(.name == "iPad Pro 13-inch (M5)")
+                | .udid' | head -n1)
+          if [ -z "$UDID" ]; then
+            RUNTIME=$(xcrun simctl list runtimes --json \
+              | jq -r '.runtimes[] | select(.identifier | test("iOS-27-2$")) | .identifier' \
+              | head -n1)
+            test -n "$RUNTIME"
+            UDID=$(xcrun simctl create c41-ipad "iPad Pro 13-inch (M5)" "$RUNTIME")
+          fi
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build and test
+        if: needs.changes.outputs.simulator == 'true'
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -scheme c41 \
+            -destination "id=${{ steps.destination.outputs.udid }}" \
+            -resultBundlePath "$PWD/TestResults.xcresult" \
+            -parallel-testing-enabled NO \
+            | tee xcodebuild.log
+      - name: Export screenshots
+        if: always() && needs.changes.outputs.simulator == 'true'
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments \
+            --path TestResults.xcresult \
+            --output-path screenshots || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && needs.changes.outputs.simulator == 'true'
+        with:
+          name: simulator
+          path: |
+            TestResults.xcresult
+            screenshots
+            xcodebuild.log
+          retention-days: 14
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0

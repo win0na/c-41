@@ -12,25 +12,30 @@ decode, develop, and export through a UniFFI boundary. The app covers Library,
 Develop, and Print, with a full film lab: C41 and B&W inversion, dust and scratch
 removal, grain, scanner ICC, soft proof, and contact sheets.
 
-The daily build runs on Linux through `simbox` and `xtool`. No Mac is required.
-The repository and app name are `c41`, lowercase.
+GitHub Actions builds the app and runs the simulator. Local work uses the
+shared Rust, Swift, and docs checks, with `anix ios build` as an optional Linux
+build. No Mac is required. The repository and app name are `c41`, lowercase.
 
 ## Checks
 
-`scripts/check.sh` covers the engine boundary and the parity harness:
+`scripts/check.sh` is the gate locally and in CI:
 
 - `cargo fmt --check` and clippy over `ffi/` and `parity/`.
 - `cargo test --locked` for `ffi/` and `parity/`.
+- `swift-format lint --strict` over `Sources/`, `Tests/`, and `UITests/`.
+- `swift test` for the Swift package.
 - The Rust tests for the vendored LightCraft crates under `engine/`.
 - `./scripts/parity.sh` for the film table path.
+- `./scripts/docs.sh` for the page budgets and Vale at error level.
 
-The Swift app builds with `anix ios build`. The remaining gates join
-`scripts/check.sh` as they land: `swift-format lint --strict`, `swift test` for
-`C41Engine`, and the docs budget with Vale at error level.
-
-`./scripts/check.sh --fast` skips the engine tests and the parity harness. Use
-it while editing, and run the full gate before the final commit. Run the narrow
+`./scripts/check.sh --fast` skips the engine tests, parity, and docs. Use it
+while editing, and run the full gate before the final commit. Run the narrow
 check for the area you changed and say which command you ran.
+
+GitHub Actions adds the simulator job: XcodeGen generates `project.yml` with
+Xcode 27.2, then `xcodebuild test` runs `C41EngineTests` and `C41UITests` on an
+iPad Pro 13-inch (M5). Screenshots are uploaded as artifacts. The local
+simulator is not supported.
 
 To exercise the CLI reference, build `lightcraft-cli` and run
 `./scripts/parity.sh cli --cli <path>`.
@@ -54,12 +59,14 @@ To exercise the CLI reference, build `lightcraft-cli` and run
 
 - The target is iOS 26 and iPadOS 26 or newer. The floor is M1 iPad and A17 Pro
   iPhone.
-- Xcode 26.6 is the only toolchain. Do not add a 27.x dependency or project
+- Xcode 27.2 is the CI toolchain. Do not add a 28.x dependency or project
   setting.
-- `Package.swift` and `xtool.yml` drive the simulator build through `anix ios`.
-  XcodeGen reads `project.yml` for the signing build. The generated `.xcodeproj`
-  is ignored.
-- `anix ios` drives `simbox` and `xtool` on Linux, and native Xcode on macOS.
+- `project.yml` drives the app target, the framework targets, and the UI test
+  target through XcodeGen. The generated `.xcodeproj` is ignored.
+- `Package.swift` holds the shared modules and the engine unit tests.
+  `anix ios build` is an optional local Linux build with the local SDK.
+- GitHub Actions owns the simulator build, the UI tests, and the screenshot
+  artifacts. The local simulator is not supported.
 - A simulator screenshot or a recorded interaction is the evidence for UI work.
   A build that passes is not.
 - The iPad layout sets the bar. The iPhone layout ships when it meets the same

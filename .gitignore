@@ -11,3 +11,4 @@ xtool/
 .DS_Store
 /target/
 .bsp/
+*.xcresult

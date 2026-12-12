@@ -103,10 +103,10 @@ vale --minAlertLevel=error README.md docs/*.md
   docs, and keep it out of the app name, icon, and store copy.
 - "The engine" is the Rust core. "The app" is the SwiftUI client.
 - `simbox`, `xtool`, and `xcodegen` are lowercase in prose and code font when
-  they name a command.
+  they name a command. `GitHub Actions` keeps its capitalization.
 - `C41Engine` is the only Swift module that calls the engine.
 - `SwiftUI`, `Metal`, `iPadOS`, and `Xcode` keep their capitalization. The
-  pinned Xcode version is `26.6`; do not write `27.x`.
+  pinned Xcode version is `27.2`; do not write `28.x`.
 - "Set up" is the verb. "Setup" is the noun.
 
 ## Cut

@@ -1,0 +1,37 @@
+import XCTest
+
+final class ShellUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    func testEmptyStates() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        let library = app.buttons["Library"].firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 15), "the tab bar did not appear")
+        capture(app, named: "01-library")
+
+        app.buttons["Print"].firstMatch.tap()
+        XCTAssertTrue(
+            app.staticTexts["No Contact Sheets"].waitForExistence(timeout: 5),
+            "the print empty state did not appear"
+        )
+        capture(app, named: "02-print")
+
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(
+            app.staticTexts["About"].waitForExistence(timeout: 5),
+            "the about section did not appear"
+        )
+        capture(app, named: "03-settings")
+    }
+
+    private func capture(_ app: XCUIApplication, named name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

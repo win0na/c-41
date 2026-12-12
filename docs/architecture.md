@@ -104,18 +104,24 @@ materialized as RGBA16F in memory.
 
 ## Build and signing
 
-Xcode 26.6 is the only toolchain. XcodeGen reads `project.yml`; the generated
-project is ignored. The engine is a submodule at a pinned revision, so a fresh
-clone runs `git submodule update --init`. On Linux, `simbox` builds and tests,
-and installs the x86sim engine, xtool, and the Swift SDK itself. `anix ios`
-wraps the lifecycle with `setup`, `doctor`, `build`, `test`, `run`, `devices`,
-`boot`, `stop`, and `shot`, and detects the project in the current directory.
-`cargo test --locked` and `scripts/parity.sh` cover `c41-ffi` and the harness.
+GitHub Actions is the build and simulator path. The `xcode-27` runner image
+ships Xcode 27.2, which the workflow selects exactly. XcodeGen 2.49.1 reads
+`project.yml`; the generated project is ignored. The engine is a submodule at a
+pinned revision, so a fresh clone runs `git submodule update --init`.
 
-Device builds use the same 26.6 toolchain on Linux. The app is copied into an
-Intel macOS VM under Windows WHPX, signed there with a free personal team, and
-returned as an IPA. Profiles last seven days. The IPA installs from Linux with
-`pymobiledevice3`. The VM signs; it does not build the daily app.
+The simulator job builds `C41App`, `C41UI`, and `C41Engine`, then runs
+`C41EngineTests` and `C41UITests` on an iPad Pro 13-inch (M5). XCUITest captures
+the Library, Print, and Settings empty states and attaches a screenshot to each.
+The workflow exports the attachments and uploads them with the result bundle.
+Simulator builds are ad-hoc signed; CI holds no signing certificate and no
+secret.
+
+Locally, `./scripts/check.sh` runs Rust format, clippy, crate tests, Swift format,
+Swift unit tests, the engine tests, the parity harness, and the docs gate.
+`anix ios build` remains an optional Linux build through xtool and the local SDK.
+The native Linux simulator is unsupported and no longer part of the loop. Device
+builds stay manual: a free personal team signs them for seven days, and the IPA
+installs with `pymobiledevice3`.
 
 ## Legal
 
@@ -129,8 +135,7 @@ must contain no downloaded executable code and no JIT.
 
 ## Open questions
 
-- Zero-copy at 4K and 120 Hz is unproven on WSL2 and on device.
-- XcodeGen on Linux is unverified; `xtool dev generate-xcode-project` is the
-  fallback.
-- Free-team signing of a 26.6 build in the VM needs a device spike.
+- Zero-copy at 4K and 120 Hz is unproven on device.
+- The simulator runs only on GitHub Actions; a local device loop is manual.
+- Free-team device signing needs a device spike.
 - The dust model needs a labeled scan set and a quality target.

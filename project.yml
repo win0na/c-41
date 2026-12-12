@@ -1,0 +1,88 @@
+name: c41
+options:
+  bundleIdPrefix: dev.c41
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+targets:
+  C41Engine:
+    type: framework
+    platform: iOS
+    sources:
+      - Sources/C41Engine
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.engine
+        GENERATE_INFOPLIST_FILE: YES
+  C41UI:
+    type: framework
+    platform: iOS
+    sources:
+      - Sources/C41UI
+    dependencies:
+      - target: C41Engine
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.ui
+        GENERATE_INFOPLIST_FILE: YES
+  C41App:
+    type: application
+    platform: iOS
+    sources:
+      - Sources/C41App
+    dependencies:
+      - target: C41UI
+      - target: C41Engine
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.app
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: c41
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        TARGETED_DEVICE_FAMILY: "1,2"
+  C41EngineTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/C41EngineTests
+    dependencies:
+      - target: C41Engine
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.engine.tests
+        GENERATE_INFOPLIST_FILE: YES
+  C41UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: C41App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.ui.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: C41App
+schemes:
+  c41:
+    build:
+      targets:
+        C41App: all
+        C41EngineTests: [test]
+        C41UITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - C41EngineTests
+        - C41UITests

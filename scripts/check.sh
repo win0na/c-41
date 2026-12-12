@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The c41 gate. The Swift, simulator, and docs gates join when those targets
-# exist; this covers the engine boundary and the parity harness.
+# The c41 gate: the Rust boundary, the Swift modules, and the docs.
+# The simulator job is CI-only and lives in .github/workflows/ci.yml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,10 +13,24 @@ cargo fmt --check
 cargo clippy --locked -p c41-ffi -p c41-parity --all-targets -- -D warnings
 cargo test --locked -p c41-ffi -p c41-parity
 
+if command -v swift-format >/dev/null 2>&1; then
+    swift-format lint --strict --recursive Sources Tests UITests
+elif command -v xcrun >/dev/null 2>&1 && xcrun --find swift-format >/dev/null 2>&1; then
+    xcrun swift-format lint --strict --recursive Sources Tests UITests
+elif command -v swift >/dev/null 2>&1 && swift format --help >/dev/null 2>&1; then
+    swift format lint --strict --recursive Sources Tests UITests
+else
+    echo 'check: swift-format is not installed' >&2
+    exit 1
+fi
+
+swift test
+
 if ! $fast; then
     CARGO_TARGET_DIR="$PWD/target/engine" \
         cargo test --locked --manifest-path engine/Cargo.toml -p lightcraft-film
     ./scripts/parity.sh
+    ./scripts/docs.sh
 fi
 
 echo 'check: ok'
