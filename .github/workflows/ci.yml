@@ -45,24 +45,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-      - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a # v2.4.0
-        with:
-          swift-version: "6.4"
+      - name: Install Swift 6.4.3
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/swift.tar.gz" \
+            https://download.swift.org/swift-6.4.3-release/ubuntu2404/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE-ubuntu24.04.tar.gz
+          echo "9456e95bcbf73849dde44c90e94c6e4f747f72b35f70891eb7ea8562a2aea202  $RUNNER_TEMP/swift.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/swift"
+          tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP/swift" --strip-components=1
+          echo "$RUNNER_TEMP/swift/usr/bin" >> "$GITHUB_PATH"
+      - name: Install the Rust toolchain
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup component add rustfmt clippy
       - name: Show the toolchain
         run: |
           swift --version
           cargo --version
           rustc --version
-      - name: Install swift-format
+      - name: Show the toolchain
         run: |
-          git clone -q --depth 1 --branch 604.0.0 \
-            https://github.com/swiftlang/swift-format "$RUNNER_TEMP/swift-format"
-          test "$(git -C "$RUNNER_TEMP/swift-format" rev-parse HEAD)" = \
-            15d7877c6b32926948f6520f0156657945955ea3
-          swift build -c release \
-            --package-path "$RUNNER_TEMP/swift-format" \
-            --product swift-format
-          echo "$RUNNER_TEMP/swift-format/.build/release" >> "$GITHUB_PATH"
+          swift --version
+          swift-format --version
+          cargo --version
+          rustc --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -138,10 +144,16 @@ jobs:
             -destination "id=${{ steps.destination.outputs.udid }}" \
             -resultBundlePath "$PWD/TestResults.xcresult" \
             -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
             | tee xcodebuild.log
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
+          if [ ! -d TestResults.xcresult ]; then
+            echo 'no result bundle'
+            exit 0
+          fi
           mkdir -p screenshots
           xcrun xcresulttool export attachments \
             --path TestResults.xcresult \
