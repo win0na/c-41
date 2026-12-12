@@ -1,23 +1,48 @@
 # c41
 
-A native film-scan editor for iPhone and iPad. SwiftUI owns the interface,
-Metal draws the preview, and a Rust engine handles decode, develop, and export.
-Library, Develop, and Print cover the film workflow: inversion, dust and scratch,
-grain, scanner profiles, soft proof, and contact sheets.
+[![CI](https://github.com/win0na/c41/actions/workflows/ci.yml/badge.svg)](https://github.com/win0na/c41/actions/workflows/ci.yml)
 
-c41 targets iOS 26 and iPadOS 26 on M1 iPad and A17 Pro iPhone or newer. The
-daily build runs on Linux through `simbox`; no Mac is required. Xcode 26.6
-builds and signs device builds.
+c41 is an open-source native film-scan editor for iPhone and iPad. SwiftUI owns
+the interface, Metal draws the preview, and the Rust LightCraft engine owns
+decode, develop, and export through a UniFFI boundary. The film lab covers
+colour-negative and B&W inversion, dust and scratch removal, grain, scanner ICC,
+soft proof, and contact sheets.
 
-[Architecture](docs/architecture.md) · [Writing docs](docs/writing.md)
+## Status
 
-## Build
+The project is an early scaffold. The SwiftUI shell has three tabs today:
+Library, Print, and Settings. Library and Print show empty states. The Rust
+`c41-ffi` boundary and the film parity harness pass. The simulator build and UI
+tests run on GitHub Actions.
+
+## Local checks
+
+Run the local gate:
 
 ```sh
-anix ios build
+./scripts/check.sh
 ```
+
+It runs Rust format, clippy, crate tests, Swift format, Swift unit tests, the
+engine tests, the film parity harness, and the docs gate.
+`./scripts/check.sh --fast` skips the engine tests, parity, and docs.
+
+## Requirements
+
+c41 targets iOS and iPadOS 26 or newer. The device floor is M1 iPad and A17 Pro
+iPhone. CI pins Xcode 27.2 exactly on a GitHub-hosted macOS runner. The
+simulator build and screenshots come from GitHub Actions. The local simulator
+is not supported.
+
+## Docs
+
+- [Architecture](docs/architecture.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)
+- [Support](SUPPORT.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## License
 
-MIT OR Apache-2.0. The app uses the open-source LightCraft engine; its license
-and notices travel with the binary.
+MIT OR Apache-2.0 ([MIT](LICENSE-MIT), [Apache-2.0](LICENSE-APACHE)). LightCraft
+is MIT OR Apache-2.0. Its attribution and `NOTICE` travel with the app.
