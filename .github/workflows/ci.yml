@@ -33,7 +33,6 @@ jobs:
               - 'project.yml'
               - 'Package.swift'
               - 'Package.resolved'
-              - 'engine/**'
               - 'scripts/**'
               - '.github/workflows/ci.yml'
 
@@ -58,11 +57,6 @@ jobs:
           rustup update stable
           rustup default stable
           rustup component add rustfmt clippy
-      - name: Show the toolchain
-        run: |
-          swift --version
-          cargo --version
-          rustc --version
       - name: Show the toolchain
         run: |
           swift --version
@@ -97,8 +91,6 @@ jobs:
         run: echo 'docs-only change; no simulator run'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.simulator == 'true'
-        with:
-          submodules: recursive
       - name: Select Xcode 27.2
         if: needs.changes.outputs.simulator == 'true'
         run: |
@@ -118,42 +110,28 @@ jobs:
       - name: Generate the project
         if: needs.changes.outputs.simulator == 'true'
         run: xcodegen generate --spec project.yml
-      - name: Resolve the iPad
+      - name: Preboot the iPad
         if: needs.changes.outputs.simulator == 'true'
-        id: destination
-        run: |
-          UDID=$(xcrun simctl list devices --json \
-            | jq -r '.devices | to_entries[]
-                | select(.key | test("iOS-27-2$"))
-                | .value[] | select(.name == "iPad Pro 13-inch (M5)")
-                | .udid' | head -n1)
-          if [ -z "$UDID" ]; then
-            RUNTIME=$(xcrun simctl list runtimes --json \
-              | jq -r '.runtimes[] | select(.identifier | test("iOS-27-2$")) | .identifier' \
-              | head -n1)
-            test -n "$RUNTIME"
-            UDID=$(xcrun simctl create c41-ipad "iPad Pro 13-inch (M5)" "$RUNTIME")
-          fi
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+        run: xcrun simctl boot 'iPad Pro 13-inch (M5)' 2>/dev/null || true
       - name: Build and test
         if: needs.changes.outputs.simulator == 'true'
         run: |
           set -o pipefail
+          SECONDS=0
           xcodebuild test \
             -scheme c41 \
-            -destination "id=${{ steps.destination.outputs.udid }}" \
+            -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5),OS=27.2' \
             -resultBundlePath "$PWD/TestResults.xcresult" \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
+            -showBuildTimingSummary \
             | tee xcodebuild.log
+          echo "xcodebuild took ${SECONDS}s"
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
-          if [ ! -d TestResults.xcresult ]; then
-            echo 'no result bundle'
-            exit 0
-          fi
+          test -d TestResults.xcresult || exit 0
           mkdir -p screenshots
           xcrun xcresulttool export attachments \
             --path TestResults.xcresult \
@@ -163,10 +141,17 @@ jobs:
         with:
           name: simulator
           path: |
-            TestResults.xcresult
             screenshots
             xcodebuild.log
+          compression-level: 0
           retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && needs.changes.outputs.simulator == 'true'
+        with:
+          name: simulator-xcresult
+          path: TestResults.xcresult
+          compression-level: 1
+          retention-days: 7
 
   actionlint:
     name: actionlint
