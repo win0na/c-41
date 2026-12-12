@@ -1,0 +1,130 @@
+# Architecture
+
+c41 is a native film-scan editor for iPhone and iPad. The app owns the
+interface; the engine owns the image math. The boundary is one Swift module and
+one generated UniFFI target, so the UI never reaches into Rust.
+
+## Boundaries
+
+The repository is a Swift package plus a vendored engine:
+
+- `C41App` is the thin app target. It owns the scene, the tabs, and the
+  full-screen editor presentation.
+- `C41UI` holds shared views, tokens, and the design system.
+- `C41Library`, `C41Develop`, `C41Film`, and `C41Print` are feature modules.
+  Each owns its views, state, and tests.
+- `C41Catalog` wraps GRDB, XMP, file bookmarks, and folder watching.
+- `C41Engine` is the only Swift module that calls Rust. It wraps the UniFFI
+  session, command calls, render jobs, and error mapping.
+- `engine/` is a git submodule at a pinned LightCraft revision. Local patches
+  live in `patches/` and are rebased when the pin moves.
+- `ffi/` holds `c41-ffi`, a small crate with its own workspace. It depends on
+  the engine by path, wraps the film and render calls, and is the only place
+  that knows about Swift. UniFFI bindings are generated from it.
+
+The engine has no C ABI upstream. `c41-ffi` exposes the session and render jobs
+through UniFFI. It stays outside the UI modules.
+
+## Display
+
+The engine returns an Rgba8 result from a render job. The display path shares an
+IOSurface with Metal through wgpu-hal. `FramePresenter` hides the transport, so
+the editor does not know whether a frame arrived by zero-copy or by readback.
+
+The preview is adaptive: 2560 px for the working view, full-resolution tiles on
+zoom, and full size only on export. `CAMetalDisplayLink` drives the canvas with
+a 30 to 120 Hz range. The renderer keeps one command buffer per frame and
+avoids a full-resolution CPU copy.
+
+Zero-copy is the first target, not a proven result. If the IOSurface path fails
+on a device or simulator, the fallback is an offscreen readback. It is slower,
+and it does not change the presenter contract.
+
+## Film pipeline
+
+Inversion runs before develop, in scene-referred linear space. The engine's
+`lightcraft-film` crate holds the negative model: the film base, levels in
+density space, the orange mask, presets, B&W, and tone. c41 wraps that crate in
+`c41-ffi` and does not reimplement the maths. The app supplies the border
+sample and the neutral picker, and owns the review queue and the presentation.
+
+The parity harness compares the table path in `c41-ffi` with the crate's exact
+path on synthetic negatives, and holds the CLI and the GPU pipeline to the
+same analysis as those land.
+
+Dust and scratch detection uses a compact Core ML model trained on labeled
+scans. The compact model ships with the app; a larger model downloads on
+request. Detection runs across a roll, then a review queue offers accept,
+reject, and brush-to-fix. Manual heal, clone, and patch remain available when
+the model misses.
+
+## Catalog and files
+
+The catalog is a GRDB SQLite database. XMP sidecars are written on save and
+watched for external changes. Files are referenced in place through
+security-scoped bookmarks; copying into the app container is an option for
+removable or offline sources.
+
+Structured film fields (stock, ISO, roll, developer, scanner, lab, notes) live
+in XMP and are indexed by the catalog. Batch entry applies to a whole roll.
+Auto-stacking groups by capture time and filename; a perceptual hash suggests
+near duplicates. The user can merge or split a stack.
+
+Edit history is a non-linear per-image list in the catalog. XMP carries the
+current state so another app sees the latest look. Copy and paste moves all
+settings or a selected group, and a look applies across a roll.
+
+## Interface
+
+The root is a tab bar with Library, Print, and Settings. Develop is a
+full-screen cover from an image, not a tab. The library grid is a
+`UICollectionView` with compositional layout, diffable data, and prefetching.
+The editor is a canvas, a floating bottom tool strip, a collapsible bottom
+filmstrip, and a trailing inspector.
+
+Liquid Glass covers the chrome. The canvas surround stays opaque and neutral,
+because glass over a scan changes local contrast. The input order is pointer
+first, touch second, and Pencil for drawing and navigation. Menus and keyboard
+shortcuts cover the major commands. Custom controls are limited to the curve
+editor, color wheel, histogram, and canvas overlays.
+
+## Performance
+
+The target is 30 MP at 60 fps and a 120 Hz interface. 61 MP is usable, and 100 MP
+imports with a tiled preview. The floor is M1 iPad and A17 Pro iPhone on iOS 26.
+
+Memory limits come from `os_proc_available_memory`. The app reduces preview
+resolution and live effects under thermal pressure, caps work in Low Power
+Mode, and runs batch exports in a `BGProcessingTask`. Images are never fully
+materialized as RGBA16F in memory.
+
+## Build and signing
+
+Xcode 26.6 is the only toolchain. XcodeGen reads `project.yml`; the generated
+project is ignored. On Linux, `simbox` builds and tests, and installs the
+x86sim engine, xtool, and the Swift SDK itself. `anix ios` wraps the lifecycle
+with `setup`, `doctor`, `build`, `test`, `run`, `devices`, `boot`, `stop`, and
+`shot`, and detects the project in the current directory.
+
+Device builds use the same 26.6 toolchain on Linux. The app is copied into an
+Intel macOS VM under Windows WHPX, signed there with a free personal team, and
+returned as an IPA. Profiles last seven days. The IPA installs from Linux with
+`pymobiledevice3`. The VM signs; it does not build the daily app.
+
+## Legal
+
+c41 is MIT OR Apache-2.0. LightCraft is MIT OR Apache-2.0, and its copyright and
+NOTICE travel with the binary. The LightCraft name appears in legal notices and
+repository docs, not in the app name, icon, or store copy.
+
+GPL, AGPL, and non-commercial dependencies are excluded from the app. ArtCraft
+brand assets and the `rawnind` model weights are not used. The App Store build
+must contain no downloaded executable code and no JIT.
+
+## Open questions
+
+- Zero-copy at 4K and 120 Hz is unproven on WSL2 and on device.
+- XcodeGen on Linux is unverified; `xtool dev generate-xcode-project` is the
+  fallback.
+- Free-team signing of a 26.6 build in the VM needs a device spike.
+- The dust model needs a labeled scan set and a quality target.

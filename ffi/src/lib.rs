@@ -1,0 +1,163 @@
+//! The c41 engine boundary.
+//!
+//! Swift never reaches into the vendored engine directly. This crate is the one
+//! place that calls it, and the UniFFI bindings are generated from here. The film
+//! functions mirror `lightcraft-film`: measure a scan once, then convert every
+//! sample of that scan with the same analysis.
+
+pub use lightcraft_film::measure::Measurement;
+pub use lightcraft_film::{Analysis, Encoding, Params};
+
+use lightcraft_film::measure::{MeasureOptions, measure};
+use lightcraft_film::{Converter, Tables};
+
+/// How much of each edge to ignore when the scan is measured, and whether the
+/// channel medians are balanced to a common grey.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ScanSettings {
+    /// Fraction of each edge left out, 0..0.45. The film holder and the border
+    /// live here, so keep it just wide enough to clear them.
+    pub border: f32,
+    /// Balance the channel medians. Off keeps the film's own colour cast.
+    pub neutral: bool,
+    /// Upper bound on the pixels sampled. One million is enough for a 100 MP scan.
+    pub max_samples: u32,
+}
+
+impl Default for ScanSettings {
+    fn default() -> Self {
+        Self {
+            border: 0.08,
+            neutral: true,
+            max_samples: 1_000_000,
+        }
+    }
+}
+
+/// Measures the film base and the black and white points of a scan.
+///
+/// `pixels` is row-major RGB in linear light, 0..1 per channel, and must hold
+/// at least `width * height` samples.
+pub fn measure_scan(
+    pixels: &[[f32; 3]],
+    width: u32,
+    height: u32,
+    settings: &ScanSettings,
+) -> Result<Measurement, String> {
+    let options = MeasureOptions {
+        border: settings.border,
+        neutral: settings.neutral,
+        max_samples: settings.max_samples as usize,
+        ..MeasureOptions::default()
+    };
+    measure(pixels, width as usize, height as usize, &options)
+}
+
+/// The levels for a measurement. `base` overrides the measured film base, which
+/// is how the neutral picker corrects a scan whose border is not clean.
+pub fn analysis(measurement: &Measurement, base: Option<[f32; 3]>) -> Result<Analysis, String> {
+    measurement
+        .analysis(base)
+        .ok_or_else(|| "the scan has no usable density range".to_string())
+}
+
+/// Converts one sample through the exact path: two `powf` per channel.
+pub fn convert_sample(
+    sample: [f32; 3],
+    analysis: &Analysis,
+    params: &Params,
+    encoding: Encoding,
+    neutral: Option<[f32; 3]>,
+) -> [f32; 3] {
+    Converter::new(analysis, params, encoding, neutral).convert(sample)
+}
+
+/// Converts a scan through lookup tables: no transcendental call per sample,
+/// under a thousandth of the range from [`convert_sample`].
+pub fn convert_scan(
+    pixels: &[[f32; 3]],
+    analysis: &Analysis,
+    params: &Params,
+    encoding: Encoding,
+    neutral: Option<[f32; 3]>,
+) -> Vec<[f32; 3]> {
+    let converter = Converter::new(analysis, params, encoding, neutral);
+    let mut tables = Tables::default();
+    converter.tables(&mut tables);
+    pixels
+        .iter()
+        .map(|sample| converter.convert_with(&tables, *sample))
+        .collect()
+}
+
+/// The exact path over a whole scan. The parity harness holds this against
+/// [`convert_scan`].
+pub fn convert_scan_exact(
+    pixels: &[[f32; 3]],
+    analysis: &Analysis,
+    params: &Params,
+    encoding: Encoding,
+    neutral: Option<[f32; 3]>,
+) -> Vec<[f32; 3]> {
+    let converter = Converter::new(analysis, params, encoding, neutral);
+    pixels
+        .iter()
+        .map(|sample| converter.convert(*sample))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scan() -> (Vec<[f32; 3]>, u32, u32) {
+        let (w, h) = (32u32, 24u32);
+        let mut pixels = Vec::with_capacity((w * h) as usize);
+        for y in 0..h {
+            for x in 0..w {
+                let border = x < 3 || y < 3 || x >= w - 3 || y >= h - 3;
+                let density = if border {
+                    0.0
+                } else {
+                    0.2 + 1.4 * (x - 3) as f32 / (w - 6) as f32
+                };
+                let v = (-density).exp();
+                pixels.push([0.92 * v, 0.72 * v, 0.45 * v]);
+            }
+        }
+        (pixels, w, h)
+    }
+
+    #[test]
+    fn measures_a_border_and_converts_it() {
+        let (pixels, w, h) = scan();
+        let m = measure_scan(&pixels, w, h, &ScanSettings::default()).unwrap();
+        assert!(
+            m.base[0] > m.base[2],
+            "the orange base keeps its channel order"
+        );
+        let a = analysis(&m, None).unwrap();
+        let out = convert_scan(&pixels, &a, &Params::default(), Encoding::Srgb, None);
+        assert_eq!(out.len(), pixels.len());
+        assert!(
+            out.iter()
+                .flatten()
+                .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
+        );
+    }
+
+    #[test]
+    fn tables_track_the_exact_path() {
+        let (pixels, w, h) = scan();
+        let m = measure_scan(&pixels, w, h, &ScanSettings::default()).unwrap();
+        let a = analysis(&m, None).unwrap();
+        let exact = convert_scan_exact(&pixels, &a, &Params::default(), Encoding::Srgb, None);
+        let fast = convert_scan(&pixels, &a, &Params::default(), Encoding::Srgb, None);
+        let worst = exact
+            .iter()
+            .zip(&fast)
+            .flat_map(|(e, f)| e.iter().zip(f).map(|(a, b)| (a - b).abs()))
+            .fold(0.0f32, f32::max);
+        assert!(worst < 2e-3, "tables drift by {worst}");
+    }
+}

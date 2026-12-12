@@ -1,0 +1,10 @@
+.slim/deepwork/
+.serena/
+.build/
+DerivedData/
+.simbox/
+*.xcodeproj/
+*.xcworkspace/
+*.xcuserstate
+.DS_Store
+/target/

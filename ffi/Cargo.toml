@@ -1,0 +1,11 @@
+[package]
+name = "c41-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[dependencies]
+lightcraft-film.workspace = true
