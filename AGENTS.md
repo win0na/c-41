@@ -17,22 +17,23 @@ The repository and app name are `c41`, lowercase.
 
 ## Checks
 
-The first code commit adds `scripts/check.sh`. It runs, in this order:
+`scripts/check.sh` covers the engine boundary and the parity harness:
 
-- `swift-format lint --strict` over `Sources/` and `Tests/`.
-- `swift test` for the Swift package and its Swift Testing suites.
+- `cargo fmt --check` and clippy over `ffi/` and `parity/`.
+- `cargo test --locked` for `ffi/` and `parity/`.
 - The Rust tests for the vendored LightCraft crates under `engine/`.
-- `cargo test --locked` for `ffi/` and `parity/`, then `./scripts/parity.sh`.
-- `xcodegen generate`, then the `simbox` or `xtool` build and test.
-- The parity harness against the Linux LightCraft CLI and CPU pipeline.
-- The docs budget check and Vale at error level over `README.md` and
-  `docs/*.md`.
+- `./scripts/parity.sh` for the film table path.
 
-`./scripts/check.sh --fast` skips the simulator, parity, and docs gates. Use it
-while editing, and run the full gate before the final commit.
+The Swift and docs gates join when those targets exist: `swift-format lint
+--strict`, `swift test`, `xcodegen generate` with the `simbox` build, then the
+docs budget and Vale at error level.
 
-Until the script lands, run the narrow check for the area you changed and say
-which command you ran.
+`./scripts/check.sh --fast` skips the engine tests and the parity harness. Use
+it while editing, and run the full gate before the final commit. Run the narrow
+check for the area you changed and say which command you ran.
+
+To exercise the CLI reference, build `lightcraft-cli` and run
+`./scripts/parity.sh cli --cli <path>`.
 
 ## Architecture
 

@@ -49,8 +49,9 @@ density space, the orange mask, presets, B&W, and tone. c41 wraps that crate in
 sample and the neutral picker, and owns the review queue and the presentation.
 
 The parity harness compares the table path in `c41-ffi` with the crate's exact
-path on synthetic negatives, and holds the CLI and the GPU pipeline to the
-same analysis as those land.
+path on synthetic negatives. The CLI mode renders a reference twice, proves the
+bytes repeat, and compares a candidate PNG when one is given. The GPU pipeline
+joins when the Metal path lands.
 
 Dust and scratch detection uses a compact Core ML model trained on labeled
 scans. The compact model ships with the app; a larger model downloads on
@@ -101,10 +102,12 @@ materialized as RGBA16F in memory.
 ## Build and signing
 
 Xcode 26.6 is the only toolchain. XcodeGen reads `project.yml`; the generated
-project is ignored. On Linux, `simbox` builds and tests, and installs the
-x86sim engine, xtool, and the Swift SDK itself. `anix ios` wraps the lifecycle
-with `setup`, `doctor`, `build`, `test`, `run`, `devices`, `boot`, `stop`, and
-`shot`, and detects the project in the current directory.
+project is ignored. The engine is a submodule at a pinned revision, so a fresh
+clone runs `git submodule update --init`. On Linux, `simbox` builds and tests,
+and installs the x86sim engine, xtool, and the Swift SDK itself. `anix ios`
+wraps the lifecycle with `setup`, `doctor`, `build`, `test`, `run`, `devices`,
+`boot`, `stop`, and `shot`, and detects the project in the current directory.
+`cargo test --locked` and `scripts/parity.sh` cover `c41-ffi` and the harness.
 
 Device builds use the same 26.6 toolchain on Linux. The app is copied into an
 Intel macOS VM under Windows WHPX, signed there with a free personal team, and

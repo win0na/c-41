@@ -1,12 +1,17 @@
 //! The c41 parity harness.
 //!
-//! The reference is the vendored LightCraft film crate, called directly. The
-//! subject is `c41-ffi`, the only path the app uses. Each fixture is a synthetic
-//! negative with a clean border, so the film base, the levels and the conversion
-//! all run without a scanner or a device.
+//! The reference is the vendored LightCraft engine, called directly or through
+//! its headless CLI. The subject is `c41-ffi` or an image c41 exported. Each
+//! check runs without a scanner, a device, or a GPU.
 //!
-//! `film` checks the table path against the exact path. The rest of the harness
-//! (the CLI and the GPU pipeline) lands with the app target.
+//! `film` checks the table path against the exact path on synthetic negatives.
+//! `cli` renders a reference through `lightcraft-cli`, proves the render repeats
+//! byte for byte, and compares a candidate image when one is given.
+
+use std::fs::File;
+use std::io::BufReader;
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
 
 use c41_ffi::{Encoding, Params, ScanSettings};
 use lightcraft_film::Converter;
@@ -22,6 +27,43 @@ struct Fixture {
     pixels: Vec<[f32; 3]>,
     params: Params,
     encoding: Encoding,
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let ok = match args.first().map(String::as_str) {
+        None | Some("film") => film(),
+        Some("cli") => match cli(&args[1..]) {
+            Ok(ok) => ok,
+            Err(e) => {
+                eprintln!("parity: {e}");
+                false
+            }
+        },
+        Some("-h" | "--help") => {
+            usage();
+            true
+        }
+        Some(other) => {
+            eprintln!("parity: unknown mode `{other}`; use film or cli");
+            false
+        }
+    };
+    if ok {
+        println!("parity: ok");
+        ExitCode::SUCCESS
+    } else {
+        println!("parity: failed");
+        ExitCode::FAILURE
+    }
+}
+
+fn usage() {
+    println!("usage: c41-parity [film|cli] [options]");
+    println!("  film                 tables against the exact path (the default)");
+    println!(
+        "  cli --cli PATH --input PHOTO [--settings FILE] [--size N] [--actual PNG] [--tolerance N]"
+    );
 }
 
 fn negative(width: u32, height: u32, base: [f32; 3], density: f32, border: u32) -> Vec<[f32; 3]> {
@@ -46,8 +88,10 @@ fn negative(width: u32, height: u32, base: [f32; 3], density: f32, border: u32) 
 }
 
 fn fixtures() -> Vec<Fixture> {
-    let mut mono = Params::default();
-    mono.monochrome = true;
+    let mono = Params {
+        monochrome: true,
+        ..Default::default()
+    };
     vec![
         Fixture {
             name: "colour",
@@ -115,8 +159,8 @@ fn stats(reference: &[[f32; 3]], subject: &[[f32; 3]]) -> Stats {
     }
 }
 
-fn main() -> std::process::ExitCode {
-    let mut failed = false;
+fn film() -> bool {
+    let mut ok = true;
     println!("parity: film");
 
     for fixture in fixtures() {
@@ -129,7 +173,7 @@ fn main() -> std::process::ExitCode {
             Ok(m) => m,
             Err(e) => {
                 println!("  {}: measure failed: {e}", fixture.name);
-                failed = true;
+                ok = false;
                 continue;
             }
         };
@@ -137,7 +181,7 @@ fn main() -> std::process::ExitCode {
             Ok(a) => a,
             Err(e) => {
                 println!("  {}: analysis failed: {e}", fixture.name);
-                failed = true;
+                ok = false;
                 continue;
             }
         };
@@ -166,25 +210,196 @@ fn main() -> std::process::ExitCode {
 
         let wiring = stats(&reference, &exact);
         let tables = stats(&exact, &fast);
-        let ok = wiring.worst <= 1e-6 && tables.worst <= TOLERANCE && tables.finite;
-        if !ok {
-            failed = true;
-        }
+        let passed = wiring.worst <= 1e-6 && tables.worst <= TOLERANCE && tables.finite;
+        ok &= passed;
         println!(
             "  {}: exact max {:.2e}, tables max {:.2e}, mean {:.2e}, {}",
             fixture.name,
             wiring.worst,
             tables.worst,
             tables.mean,
-            if ok { "ok" } else { "FAIL" }
+            if passed { "ok" } else { "FAIL" }
         );
     }
+    ok
+}
 
-    if failed {
-        println!("parity: failed");
-        std::process::ExitCode::FAILURE
-    } else {
-        println!("parity: ok");
-        std::process::ExitCode::SUCCESS
+struct CliArgs {
+    cli: PathBuf,
+    input: PathBuf,
+    settings: Option<PathBuf>,
+    size: u32,
+    actual: Option<PathBuf>,
+    tolerance: u8,
+}
+
+fn parse_cli(args: &[String]) -> Result<CliArgs, String> {
+    let mut cli = std::env::var_os("LIGHTCRAFT_CLI")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| "lightcraft-cli".into());
+    let mut input = PathBuf::from("engine/docs/images/ba-earthrise.jpg");
+    let mut settings = None;
+    let mut size = 512u32;
+    let mut actual = None;
+    let mut tolerance = 2u8;
+    let mut i = 0;
+    while i < args.len() {
+        let value = |i: &mut usize| -> Result<String, String> {
+            *i += 1;
+            args.get(*i)
+                .cloned()
+                .ok_or_else(|| format!("{} expects a value", args[*i - 1]))
+        };
+        match args[i].as_str() {
+            "--cli" => cli = value(&mut i)?.into(),
+            "--input" => input = value(&mut i)?.into(),
+            "--settings" => settings = Some(value(&mut i)?.into()),
+            "--size" => {
+                size = value(&mut i)?
+                    .parse()
+                    .map_err(|_| "--size expects a number".to_string())?;
+            }
+            "--actual" => actual = Some(value(&mut i)?.into()),
+            "--tolerance" => {
+                tolerance = value(&mut i)?
+                    .parse()
+                    .map_err(|_| "--tolerance expects 0..255".to_string())?;
+            }
+            other => return Err(format!("unknown option `{other}`")),
+        }
+        i += 1;
     }
+    Ok(CliArgs {
+        cli,
+        input,
+        settings,
+        size,
+        actual,
+        tolerance,
+    })
+}
+
+fn cli(args: &[String]) -> Result<bool, String> {
+    let args = parse_cli(args)?;
+    println!("parity: cli");
+    let dir = Path::new("target/parity");
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+
+    let first = dir.join("reference-a.png");
+    let second = dir.join("reference-b.png");
+    render(&args, &first)?;
+    render(&args, &second)?;
+    let a = std::fs::read(&first).map_err(|e| format!("{}: {e}", first.display()))?;
+    let b = std::fs::read(&second).map_err(|e| format!("{}: {e}", second.display()))?;
+    if a != b {
+        return Err("the CLI rendered the same input twice and the bytes differ".into());
+    }
+
+    let (width, height, reference) = decode(&first)?;
+    println!("  reference: {width}x{height}, deterministic");
+
+    let mut ok = true;
+    if let Some(actual) = &args.actual {
+        let (aw, ah, candidate) = decode(actual)?;
+        if (aw, ah) != (width, height) {
+            return Err(format!(
+                "{} is {aw}x{ah}; the reference is {width}x{height}",
+                actual.display()
+            ));
+        }
+        let stats = pixel_stats(&reference, &candidate);
+        let passed = stats.worst <= args.tolerance;
+        ok = passed;
+        println!(
+            "  actual: max {} of 255, mean {:.2}, tolerance {}, {}",
+            stats.worst,
+            stats.mean,
+            args.tolerance,
+            if passed { "ok" } else { "FAIL" }
+        );
+    }
+    Ok(ok)
+}
+
+fn render(args: &CliArgs, out: &Path) -> Result<(), String> {
+    let mut command = Command::new(&args.cli);
+    command
+        .arg("render")
+        .arg(&args.input)
+        .arg("-o")
+        .arg(out)
+        .arg("--size")
+        .arg(args.size.to_string());
+    if let Some(settings) = &args.settings {
+        command.arg("--settings").arg(settings);
+    }
+    let output = command
+        .output()
+        .map_err(|e| format!("running {}: {e}", args.cli.display()))?;
+    if !output.status.success() {
+        return Err(format!(
+            "{} exited {}: {}",
+            args.cli.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
+fn decode(path: &Path) -> Result<(u32, u32, Vec<[u8; 4]>), String> {
+    let file = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut reader = png::Decoder::new(BufReader::new(file))
+        .read_info()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut buffer = vec![0; reader.output_buffer_size()];
+    let info = reader
+        .next_frame(&mut buffer)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    if info.bit_depth != png::BitDepth::Eight {
+        return Err(format!("{}: only 8-bit PNGs are compared", path.display()));
+    }
+    let channels = match info.color_type {
+        png::ColorType::Rgba => 4,
+        png::ColorType::Rgb => 3,
+        other => {
+            return Err(format!(
+                "{}: {other:?} PNGs are not compared",
+                path.display()
+            ));
+        }
+    };
+    let bytes = &buffer[..info.buffer_size()];
+    let mut pixels = Vec::with_capacity((info.width * info.height) as usize);
+    for px in bytes.chunks_exact(channels) {
+        pixels.push([px[0], px[1], px[2], if channels == 4 { px[3] } else { 255 }]);
+    }
+    Ok((info.width, info.height, pixels))
+}
+
+fn pixel_stats(reference: &[[u8; 4]], candidate: &[[u8; 4]]) -> Stats8 {
+    let mut worst = 0u8;
+    let mut sum = 0u64;
+    let mut count = 0u64;
+    for (a, b) in reference.iter().zip(candidate) {
+        for (x, y) in a.iter().zip(b) {
+            let d = x.abs_diff(*y);
+            worst = worst.max(d);
+            sum += d as u64;
+            count += 1;
+        }
+    }
+    Stats8 {
+        worst,
+        mean: if count == 0 {
+            0.0
+        } else {
+            sum as f64 / count as f64
+        },
+    }
+}
+
+struct Stats8 {
+    worst: u8,
+    mean: f64,
 }
