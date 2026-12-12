@@ -33,7 +33,8 @@ behavior belongs. A how-to links to it instead of explaining it.
 | `reference.md` | generated | - |
 
 `./scripts/check.sh` fails a page over its ceiling. `reference.md` and this page
-are exempt. A line ceiling tracks structure and a word ceiling tracks content,
+are exempt. `roadmap.md` is exempt because it carries the requirements brief in
+full. A line ceiling tracks structure and a word ceiling tracks content,
 so a page with more headings and lists can grow in lines without growing in
 words.
 
