@@ -352,7 +352,10 @@ fn decode(path: &Path) -> Result<(u32, u32, Vec<[u8; 4]>), String> {
     let mut reader = png::Decoder::new(BufReader::new(file))
         .read_info()
         .map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut buffer = vec![0; reader.output_buffer_size()];
+    let size = reader
+        .output_buffer_size()
+        .ok_or_else(|| format!("{}: the PNG has no output buffer size", path.display()))?;
+    let mut buffer = vec![0; size];
     let info = reader
         .next_frame(&mut buffer)
         .map_err(|e| format!("{}: {e}", path.display()))?;

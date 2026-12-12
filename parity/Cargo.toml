@@ -11,4 +11,4 @@ path = "src/main.rs"
 [dependencies]
 c41-ffi = { path = "../ffi" }
 lightcraft-film.workspace = true
-png = "0.17"
+png = "0.18"
