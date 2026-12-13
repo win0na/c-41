@@ -119,11 +119,10 @@ pub fn export_tiff(
     height: u32,
     analysis: &Analysis,
     params: &Params,
-    encoding: Encoding,
-    neutral: Option<[f32; 3]>,
+    options: ExportOptions,
 ) -> Result<Vec<u8>, String> {
-    let converted = convert_scan(pixels, analysis, params, encoding, neutral);
-    export_samples(&converted, width, height, encoding)
+    let converted = convert_scan(pixels, analysis, params, options.encoding, options.neutral);
+    export_samples(&converted, width, height, options)
 }
 
 /// Encodes already converted samples as a 16-bit RGB TIFF with a profile.
@@ -131,28 +130,67 @@ pub fn export_samples(
     pixels: &[[f32; 3]],
     width: u32,
     height: u32,
-    encoding: Encoding,
+    options: ExportOptions,
 ) -> Result<Vec<u8>, String> {
     if pixels.len() != width as usize * height as usize {
         return Err(format!("{} samples for {width}x{height}", pixels.len()));
     }
     let samples: Vec<u16> = pixels
         .iter()
-        .flat_map(|pixel| pixel.iter().map(|value| quantize(*value)))
+        .flat_map(|pixel| encode_for_profile(*pixel, options).map(quantize))
         .collect();
-    let profile = match encoding {
-        Encoding::Srgb => lightcraft_codecs::icc::write_named(NamedSpace::Srgb),
-        Encoding::Linear => {
-            lightcraft_codecs::icc::write_matrix_trc(&NamedSpace::Srgb.rgb_space(), &Trc::Linear)
-        }
-    };
+    let icc = lightcraft_codecs::icc::write_named(options.profile.named());
     let image = EncodeImage::new(width, height, 3, Samples::U16(&samples));
     let meta = EncodeMeta {
-        icc: Some(&profile),
+        icc: Some(&icc),
         ..EncodeMeta::default()
     };
     lightcraft_codecs::encode_tiff(&image, TiffCompression::Deflate, &meta)
         .map_err(|error| error.to_string())
+}
+
+/// The colour profile an export embeds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Profile {
+    Srgb,
+    AdobeRgb,
+    ProPhoto,
+}
+
+impl Profile {
+    fn named(self) -> NamedSpace {
+        match self {
+            Profile::Srgb => NamedSpace::Srgb,
+            Profile::AdobeRgb => NamedSpace::AdobeRgb,
+            Profile::ProPhoto => NamedSpace::ProPhoto,
+        }
+    }
+
+    fn trc(self) -> Trc {
+        self.named().trc()
+    }
+}
+
+/// How an export is encoded and profiled.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExportOptions {
+    /// The encoding of the samples handed to [`export_samples`], or the
+    /// conversion output that [`export_tiff`] produces.
+    pub encoding: Encoding,
+    pub profile: Profile,
+    /// Overrides the measured film base, as the neutral picker does.
+    pub neutral: Option<[f32; 3]>,
+}
+
+fn encode_for_profile(pixel: [f32; 3], options: ExportOptions) -> [f32; 3] {
+    let linear: [f32; 3] = match options.encoding {
+        Encoding::Srgb => pixel.map(|value| Trc::Srgb.to_linear(value)),
+        Encoding::Linear => pixel,
+    };
+    let target = options.profile.named().rgb_space();
+    let matrix = NamedSpace::Srgb.rgb_space().to_space(&target);
+    let trc = options.profile.trc();
+    matrix.apply_f32(linear).map(|value| trc.from_linear(value))
 }
 
 /// An image decoded to linear RGB.
@@ -167,11 +205,17 @@ pub struct DecodedScan {
 pub fn decode_rgb(bytes: &[u8]) -> Result<DecodedScan, String> {
     let decoded = lightcraft_codecs::decode(bytes, DecodeOptions::default())
         .map_err(|error| error.to_string())?;
+    let matrix = decoded.space.to_space(&NamedSpace::Srgb.rgb_space());
     Ok(DecodedScan {
         width: decoded.image.width as u32,
         height: decoded.image.height as u32,
         bit_depth: decoded.bit_depth,
-        pixels: decoded.image.data,
+        pixels: decoded
+            .image
+            .data
+            .iter()
+            .map(|pixel| matrix.apply_f32(*pixel))
+            .collect(),
     })
 }
 
@@ -228,16 +272,23 @@ mod tests {
         let m = measure_scan(&pixels, w, h, &ScanSettings::default()).unwrap();
         let a = analysis(&m, None).unwrap();
         let converted = convert_scan(&pixels, &a, &Params::default(), Encoding::Linear, None);
-        let tiff = export_samples(&converted, w, h, Encoding::Linear).unwrap();
-        let decoded = decode_rgb(&tiff).unwrap();
-        assert_eq!((decoded.width, decoded.height), (w, h));
-        assert_eq!(decoded.bit_depth, 16);
-        let worst = converted
-            .iter()
-            .zip(&decoded.pixels)
-            .flat_map(|(e, d)| e.iter().zip(d).map(|(a, b)| (a - b).abs()))
-            .fold(0.0f32, f32::max);
-        assert!(worst < 1e-3, "the TIFF drifted by {worst}");
+        for profile in [Profile::Srgb, Profile::AdobeRgb, Profile::ProPhoto] {
+            let options = ExportOptions {
+                encoding: Encoding::Linear,
+                profile,
+                neutral: None,
+            };
+            let tiff = export_samples(&converted, w, h, options).unwrap();
+            let decoded = decode_rgb(&tiff).unwrap();
+            assert_eq!((decoded.width, decoded.height), (w, h));
+            assert_eq!(decoded.bit_depth, 16);
+            let worst = converted
+                .iter()
+                .zip(&decoded.pixels)
+                .flat_map(|(e, d)| e.iter().zip(d).map(|(a, b)| (a - b).abs()))
+                .fold(0.0f32, f32::max);
+            assert!(worst < 2e-3, "{profile:?} drifted by {worst}");
+        }
     }
 
     #[test]

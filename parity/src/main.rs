@@ -443,52 +443,64 @@ fn export(args: &[String]) -> Result<bool, String> {
     let measurement =
         c41_ffi::measure_scan(&pixels, width, height, &c41_ffi::ScanSettings::default())?;
     let analysis = c41_ffi::analysis(&measurement, None)?;
-    let tiff = c41_ffi::export_tiff(
-        &pixels,
-        width,
-        height,
-        &analysis,
-        &c41_ffi::Params::default(),
-        c41_ffi::Encoding::Srgb,
-        None,
-    )?;
-    let exported = dir.join("c41.tiff");
-    std::fs::write(&exported, &tiff).map_err(|e| format!("{}: {e}", exported.display()))?;
 
-    let rendered = dir.join("cli-from-c41.png");
-    run_cli(&args.cli, &exported, &rendered, args.size, None)?;
+    let mut ok = true;
+    for (profile, name) in [
+        (c41_ffi::Profile::Srgb, "srgb"),
+        (c41_ffi::Profile::AdobeRgb, "adobe-rgb"),
+        (c41_ffi::Profile::ProPhoto, "prophoto"),
+    ] {
+        let tiff = c41_ffi::export_tiff(
+            &pixels,
+            width,
+            height,
+            &analysis,
+            &c41_ffi::Params::default(),
+            c41_ffi::ExportOptions {
+                encoding: c41_ffi::Encoding::Srgb,
+                profile,
+                neutral: None,
+            },
+        )?;
+        let exported = dir.join(format!("c41-{name}.tiff"));
+        std::fs::write(&exported, &tiff).map_err(|e| format!("{}: {e}", exported.display()))?;
 
-    let reference = c41_ffi::decode_rgb(&tiff)?;
-    let candidate = c41_ffi::decode_rgb(
-        &std::fs::read(&rendered).map_err(|e| format!("{}: {e}", rendered.display()))?,
-    )?;
-    if (reference.width, reference.height) != (candidate.width, candidate.height) {
-        return Err(format!(
-            "the CLI wrote {}x{}; c41 exported {}x{}",
-            candidate.width, candidate.height, reference.width, reference.height
-        ));
-    }
-    let (dw, dh, depth) = (reference.width, reference.height, reference.bit_depth);
-    let reference: Vec<[u8; 3]> = reference.pixels.iter().map(|p| to_srgb8(*p)).collect();
-    let candidate: Vec<[u8; 3]> = candidate.pixels.iter().map(|p| to_srgb8(*p)).collect();
-    let mut worst = 0u8;
-    let mut sum = 0u64;
-    let mut count = 0u64;
-    for (a, b) in reference.iter().zip(&candidate) {
-        for (x, y) in a.iter().zip(b) {
-            worst = worst.max(x.abs_diff(*y));
-            sum += u64::from(x.abs_diff(*y));
-            count += 1;
+        let rendered = dir.join(format!("cli-from-{name}.png"));
+        run_cli(&args.cli, &exported, &rendered, args.size, None)?;
+
+        let reference = c41_ffi::decode_rgb(&tiff)?;
+        let candidate = c41_ffi::decode_rgb(
+            &std::fs::read(&rendered).map_err(|e| format!("{}: {e}", rendered.display()))?,
+        )?;
+        if (reference.width, reference.height) != (candidate.width, candidate.height) {
+            return Err(format!(
+                "the CLI wrote {}x{} for {name}; c41 exported {}x{}",
+                candidate.width, candidate.height, reference.width, reference.height
+            ));
         }
+        let (dw, dh, depth) = (reference.width, reference.height, reference.bit_depth);
+        let reference: Vec<[u8; 3]> = reference.pixels.iter().map(|p| to_srgb8(*p)).collect();
+        let candidate: Vec<[u8; 3]> = candidate.pixels.iter().map(|p| to_srgb8(*p)).collect();
+        let mut worst = 0u8;
+        let mut sum = 0u64;
+        let mut count = 0u64;
+        for (a, b) in reference.iter().zip(&candidate) {
+            for (x, y) in a.iter().zip(b) {
+                worst = worst.max(x.abs_diff(*y));
+                sum += u64::from(x.abs_diff(*y));
+                count += 1;
+            }
+        }
+        let mean = sum as f64 / count.max(1) as f64;
+        let passed = worst <= args.tolerance;
+        ok &= passed;
+        println!(
+            "  {name}: {dw}x{dh}, {depth}-bit, max {worst} of 255, mean {mean:.2}, tolerance {}, {}",
+            args.tolerance,
+            if passed { "ok" } else { "FAIL" }
+        );
     }
-    let mean = sum as f64 / count.max(1) as f64;
-    let passed = worst <= args.tolerance;
-    println!(
-        "  export: {dw}x{dh}, {depth}-bit, max {worst} of 255, mean {mean:.2}, tolerance {}, {}",
-        args.tolerance,
-        if passed { "ok" } else { "FAIL" }
-    );
-    Ok(passed)
+    Ok(ok)
 }
 
 fn to_srgb8(pixel: [f32; 3]) -> [u8; 3] {
