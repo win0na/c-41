@@ -360,6 +360,38 @@ mod tests {
     }
 
     #[test]
+    fn finds_a_bright_speck() {
+        let (w, h) = (32u32, 32u32);
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for pixel in rgba.chunks_mut(4) {
+            pixel[3] = 255;
+        }
+        for y in 10..12 {
+            for x in 10..12 {
+                let i = ((y * w + x) * 4) as usize;
+                rgba[i] = 255;
+                rgba[i + 1] = 255;
+                rgba[i + 2] = 255;
+            }
+        }
+        let spots = detect_dust(rgba, w, h, 0.08);
+        assert_eq!(spots.len(), 1, "{spots:?}");
+        assert!((10..=11).contains(&spots[0].x), "{spots:?}");
+        assert!((10..=11).contains(&spots[0].y), "{spots:?}");
+        assert!(spots[0].strength > 0.5, "{spots:?}");
+    }
+
+    #[test]
+    fn a_flat_frame_has_no_dust() {
+        let (w, h) = (16u32, 16u32);
+        let mut rgba = vec![40u8; (w * h * 4) as usize];
+        for pixel in rgba.chunks_mut(4) {
+            pixel[3] = 255;
+        }
+        assert!(detect_dust(rgba, w, h, 0.08).is_empty());
+    }
+
+    #[test]
     fn a_positive_scan_is_not_inverted() {
         let scan = include_bytes!("../tests/fixtures/ramp.png").to_vec();
         let positive = develop_preview(scan.clone(), 0.0, 0.0, 0.0, false, false).unwrap();
@@ -618,6 +650,109 @@ pub fn develop_preview(
         height: decoded.height,
         rgba,
     })
+}
+
+/// A bright speck the detector wants reviewed.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DustSpot {
+    pub x: u32,
+    pub y: u32,
+    pub radius: u32,
+    pub strength: f32,
+}
+
+/// Find bright specks against their local median.
+///
+/// This is the classical pass: a 3x3 median, a threshold, and 4-neighbour
+/// components. It runs on a developed RGBA frame, so dust reads as light.
+#[uniffi::export]
+pub fn detect_dust(pixels: Vec<u8>, width: u32, height: u32, threshold: f32) -> Vec<DustSpot> {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 3 || h < 3 || pixels.len() < w * h * 4 {
+        return Vec::new();
+    }
+    let luma: Vec<f32> = pixels
+        .chunks(4)
+        .map(|p| {
+            (0.2126 * f32::from(p[0]) + 0.7152 * f32::from(p[1]) + 0.0722 * f32::from(p[2])) / 255.0
+        })
+        .collect();
+    let mut marked = vec![false; w * h];
+    let mut strength = vec![0.0f32; w * h];
+    for y in 1..h - 1 {
+        for x in 1..w - 1 {
+            let mut window = [0.0f32; 9];
+            let mut k = 0;
+            for dy in 0..3 {
+                for dx in 0..3 {
+                    window[k] = luma[(y + dy - 1) * w + (x + dx - 1)];
+                    k += 1;
+                }
+            }
+            window.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let diff = luma[y * w + x] - window[4];
+            if diff > threshold {
+                marked[y * w + x] = true;
+                strength[y * w + x] = diff;
+            }
+        }
+    }
+    let mut visited = vec![false; w * h];
+    let mut stack: Vec<(usize, usize)> = Vec::new();
+    let mut spots = Vec::new();
+    for y in 1..h - 1 {
+        for x in 1..w - 1 {
+            let seed = y * w + x;
+            if !marked[seed] || visited[seed] {
+                continue;
+            }
+            stack.clear();
+            stack.push((x, y));
+            visited[seed] = true;
+            let (mut min_x, mut max_x, mut min_y, mut max_y) = (x, x, y, y);
+            let mut best = 0.0f32;
+            let mut count = 0usize;
+            while let Some((cx, cy)) = stack.pop() {
+                count += 1;
+                best = best.max(strength[cy * w + cx]);
+                min_x = min_x.min(cx);
+                max_x = max_x.max(cx);
+                min_y = min_y.min(cy);
+                max_y = max_y.max(cy);
+                let nearby = [
+                    (cx.wrapping_sub(1), cy),
+                    (cx + 1, cy),
+                    (cx, cy.wrapping_sub(1)),
+                    (cx, cy + 1),
+                ];
+                for (nx, ny) in nearby {
+                    if nx == 0 || ny == 0 || nx >= w - 1 || ny >= h - 1 {
+                        continue;
+                    }
+                    let index = ny * w + nx;
+                    if marked[index] && !visited[index] {
+                        visited[index] = true;
+                        stack.push((nx, ny));
+                    }
+                }
+            }
+            if (1..=256).contains(&count) {
+                spots.push(DustSpot {
+                    x: ((min_x + max_x) / 2) as u32,
+                    y: ((min_y + max_y) / 2) as u32,
+                    radius: ((max_x - min_x).max(max_y - min_y) / 2) as u32,
+                    strength: best,
+                });
+            }
+        }
+    }
+    spots.sort_by(|a, b| {
+        b.strength
+            .partial_cmp(&a.strength)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    spots
 }
 
 fn failed(message: String) -> DevelopError {

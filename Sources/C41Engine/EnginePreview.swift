@@ -32,6 +32,14 @@ public struct EnginePreview: Sendable {
     }
 }
 
+/// A dust speck found in a developed frame.
+public struct EngineDustSpot: Sendable, Equatable {
+    public let x: UInt32
+    public let y: UInt32
+    public let radius: UInt32
+    public let strength: Float
+}
+
 public enum EngineDevelop {
     /// Inverts and develops an encoded scan into sRGB pixels.
     public static func preview(
@@ -55,6 +63,26 @@ public enum EngineDevelop {
             height: Int(preview.height),
             rgba: [UInt8](preview.rgba)
         )
+    }
+
+    /// Find bright specks in a developed frame.
+    public static func dust(
+        _ preview: EnginePreview,
+        threshold: Float = 0.08
+    ) -> [EngineDustSpot] {
+        detectDust(
+            pixels: Data(preview.rgba),
+            width: UInt32(preview.width),
+            height: UInt32(preview.height),
+            threshold: threshold
+        ).map {
+            EngineDustSpot(
+                x: $0.x,
+                y: $0.y,
+                radius: $0.radius,
+                strength: $0.strength
+            )
+        }
     }
 
     /// Inverts and develops an encoded scan into a 16-bit sRGB TIFF.

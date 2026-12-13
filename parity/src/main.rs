@@ -34,6 +34,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let ok = match args.first().map(String::as_str) {
         None | Some("film") => film(),
+        Some("dust") => dust(),
         Some("cli") => match cli(&args[1..]) {
             Ok(ok) => ok,
             Err(e) => {
@@ -67,7 +68,7 @@ fn main() -> ExitCode {
 }
 
 fn usage() {
-    println!("usage: c41-parity [film|cli] [options]");
+    println!("usage: c41-parity [film|cli|export|dust] [options]");
     println!("  film                 tables against the exact path (the default)");
     println!("  export --cli PATH    exports the fixture from c41 and compares the CLI render");
     println!(
@@ -95,6 +96,49 @@ fn negative(width: u32, height: u32, base: [f32; 3], density: f32, border: u32) 
         }
     }
     pixels
+}
+
+fn dust() -> bool {
+    println!("parity: dust");
+    let (width, height) = (64u32, 48u32);
+    let mut frame = vec![0u8; (width * height * 4) as usize];
+    for pixel in frame.chunks_mut(4) {
+        pixel[3] = 255;
+    }
+    let specks = [(12u32, 10u32), (40, 30), (55, 8)];
+    for (sx, sy) in specks {
+        for y in sy..sy + 2 {
+            for x in sx..sx + 2 {
+                let index = ((y * width + x) * 4) as usize;
+                frame[index] = 255;
+                frame[index + 1] = 255;
+                frame[index + 2] = 255;
+            }
+        }
+    }
+    let spots = c41_ffi::detect_dust(frame, width, height, 0.08);
+    let mut ok = spots.len() == specks.len();
+    for (sx, sy) in specks {
+        let found = spots
+            .iter()
+            .any(|spot| spot.x >= sx && spot.x <= sx + 1 && spot.y >= sy && spot.y <= sy + 1);
+        ok &= found;
+        println!(
+            "  speck ({sx},{sy}): {}",
+            if found { "found" } else { "missing" }
+        );
+    }
+    let mut flat = vec![40u8; (32 * 32 * 4) as usize];
+    for pixel in flat.chunks_mut(4) {
+        pixel[3] = 255;
+    }
+    let clear = c41_ffi::detect_dust(flat, 32, 32, 0.08).is_empty();
+    ok &= clear;
+    println!(
+        "  flat: {}",
+        if clear { "clear" } else { "false positives" }
+    );
+    ok
 }
 
 fn fixtures() -> Vec<Fixture> {

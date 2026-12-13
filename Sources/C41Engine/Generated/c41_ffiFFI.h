@@ -243,6 +243,11 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DETECT_DUST
+#define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DETECT_DUST
+RustBuffer uniffi_c41_ffi_fn_func_detect_dust(RustBuffer pixels, uint32_t width, uint32_t height, float threshold, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
 RustBuffer uniffi_c41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, int8_t invert, RustCallStatus *_Nonnull out_status
@@ -511,6 +516,12 @@ void ffi_c41_ffi_rust_future_free_void(uint64_t handle
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_VOID
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_VOID
 void ffi_c41_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DETECT_DUST
+#define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DETECT_DUST
+uint16_t uniffi_c41_ffi_checksum_func_detect_dust(void
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_PREVIEW

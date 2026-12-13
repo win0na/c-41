@@ -43,6 +43,8 @@ public struct DevelopView: View {
     @State private var frame = 0
     @State private var tool: DevelopTool = .tone
     @State private var image: CGImage?
+    @State private var preview: EnginePreview?
+    @State private var dust: [EngineDustSpot] = []
     @State private var exported = false
 
     public init(
@@ -100,7 +102,9 @@ public struct DevelopView: View {
                         invert: values.inversion
                     )
                 }.value
+                self.preview = preview
                 image = preview?.makeImage()
+                dust = []
             }
         }
     }
@@ -219,6 +223,27 @@ public struct DevelopView: View {
                                 .foregroundStyle(Theme.accent)
                         }
                     }
+                    Divider()
+                    Text("Dust")
+                        .font(.headline)
+                    if dust.isEmpty {
+                        Button("Detect Dust") { detectDust() }
+                    } else {
+                        Text(dust.count == 1 ? "1 spot" : "\(dust.count) spots")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        ForEach(dust.indices, id: \.self) { index in
+                            HStack {
+                                Text("(\(dust[index].x), \(dust[index].y))")
+                                    .monospacedDigit()
+                                Spacer()
+                                Button("Accept") {
+                                    dust.remove(at: index)
+                                }
+                            }
+                            .font(.subheadline)
+                        }
+                    }
                 case .crop:
                     Text(tool.rawValue)
                         .font(.headline)
@@ -235,6 +260,11 @@ public struct DevelopView: View {
             }
         }
         .background(Color(white: 0.11))
+    }
+
+    private func detectDust() {
+        guard let preview else { return }
+        dust = EngineDevelop.dust(preview)
     }
 
     private func export() {
