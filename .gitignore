@@ -13,3 +13,4 @@ xtool/
 .bsp/
 *.xcresult
 /build/
+/parity/target/
