@@ -104,6 +104,12 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version | tee "$RUNNER_TEMP/xcode.txt"
           grep -q '^Xcode 27.2$' "$RUNNER_TEMP/xcode.txt"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.changes.outputs.simulator == 'true'
+        with:
+          path: target/aarch64-apple-ios-sim
+          key: ios-engine-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock') }}
+          restore-keys: ios-engine-${{ runner.os }}-
       - name: Build the engine library
         if: needs.changes.outputs.simulator == 'true'
         run: |
