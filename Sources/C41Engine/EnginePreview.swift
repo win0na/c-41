@@ -51,7 +51,7 @@ public enum EngineDevelop {
         return EnginePreview(
             width: Int(preview.width),
             height: Int(preview.height),
-            rgba: preview.rgba
+            rgba: [UInt8](preview.rgba)
         )
     }
 }
