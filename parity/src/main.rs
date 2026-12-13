@@ -591,6 +591,43 @@ fn export(args: &[String]) -> Result<bool, String> {
     let rendered = dir.join("cli-from-saturation.png");
     run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
     ok &= compare_export("saturation", &saturated, &rendered, args.tolerance)?;
+
+    let app_input = dir.join("app-input.png");
+    write_fixture(&app_input)?;
+    let scan = std::fs::read(&app_input).map_err(|e| format!("{}: {e}", app_input.display()))?;
+    let tiff = c41_ffi::develop_tiff(scan, 0.0, 0.0, 0.0, false, c41_ffi::ProfileChoice::Srgb)
+        .map_err(|error| error.to_string())?;
+    let app_path = dir.join("app-output.tiff");
+    std::fs::write(&app_path, &tiff).map_err(|e| format!("{}: {e}", app_path.display()))?;
+    let decoded = c41_ffi::decode_rgb(
+        &std::fs::read(&app_input).map_err(|e| format!("{}: {e}", app_input.display()))?,
+    )?;
+    let measurement = c41_ffi::measure_scan(
+        &decoded.pixels,
+        decoded.width,
+        decoded.height,
+        &c41_ffi::ScanSettings::default(),
+    )?;
+    let analysis = c41_ffi::analysis(&measurement, None)?;
+    let reference = c41_ffi::export_tiff(
+        &decoded.pixels,
+        decoded.width,
+        decoded.height,
+        &analysis,
+        &c41_ffi::Params::default(),
+        c41_ffi::ExportOptions {
+            encoding: c41_ffi::Encoding::Linear,
+            profile: c41_ffi::Profile::Srgb,
+            neutral: None,
+            exposure: 0.0,
+            contrast: 0.0,
+            saturation: 0.0,
+        },
+    )?;
+    let reference_path = dir.join("app-reference.tiff");
+    std::fs::write(&reference_path, &reference)
+        .map_err(|e| format!("{}: {e}", reference_path.display()))?;
+    ok &= compare_export("app-path", &tiff, &reference_path, args.tolerance)?;
     Ok(ok)
 }
 

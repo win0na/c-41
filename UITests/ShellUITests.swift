@@ -25,6 +25,11 @@ final class ShellUITests: XCTestCase {
         )
         XCTAssertFalse(app.sliders["Exposure"].exists)
         capture(app, named: "02-develop")
+        app.buttons["Export TIFF"].firstMatch.tap()
+        XCTAssertTrue(
+            app.staticTexts["Exported 16-bit TIFF"].waitForExistence(timeout: 15),
+            "the export did not finish"
+        )
 
         app.buttons["Print"].firstMatch.tap()
         XCTAssertTrue(

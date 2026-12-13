@@ -503,6 +503,24 @@ impl std::fmt::Display for DevelopError {
 
 impl std::error::Error for DevelopError {}
 
+/// The profile an exported TIFF carries.
+#[derive(Clone, Copy, Debug, uniffi::Enum)]
+pub enum ProfileChoice {
+    Srgb,
+    AdobeRgb,
+    ProPhoto,
+}
+
+impl From<ProfileChoice> for Profile {
+    fn from(choice: ProfileChoice) -> Self {
+        match choice {
+            ProfileChoice::Srgb => Profile::Srgb,
+            ProfileChoice::AdobeRgb => Profile::AdobeRgb,
+            ProfileChoice::ProPhoto => Profile::ProPhoto,
+        }
+    }
+}
+
 /// An RGBA8 image the app can draw.
 #[derive(Debug, uniffi::Record)]
 pub struct Preview {
@@ -574,4 +592,45 @@ fn quantize8(value: f32) -> u8 {
         return 0;
     }
     (value.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+/// Inverts and develops an encoded image into a 16-bit TIFF with a profile.
+#[uniffi::export]
+pub fn develop_tiff(
+    scan: Vec<u8>,
+    exposure: f32,
+    contrast: f32,
+    saturation: f32,
+    monochrome: bool,
+    profile: ProfileChoice,
+) -> Result<Vec<u8>, DevelopError> {
+    let decoded = decode_rgb(&scan).map_err(failed)?;
+    let measurement = measure_scan(
+        &decoded.pixels,
+        decoded.width,
+        decoded.height,
+        &ScanSettings::default(),
+    )
+    .map_err(failed)?;
+    let analysis = analysis(&measurement, None).map_err(failed)?;
+    let params = Params {
+        monochrome,
+        ..Default::default()
+    };
+    let options = ExportOptions {
+        encoding: Encoding::Linear,
+        profile: profile.into(),
+        neutral: None,
+        exposure,
+        contrast,
+        saturation,
+    };
+    let converted = convert_scan(
+        &decoded.pixels,
+        &analysis,
+        &params,
+        options.encoding,
+        options.neutral,
+    );
+    export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }

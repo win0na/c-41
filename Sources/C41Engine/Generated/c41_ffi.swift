@@ -749,6 +749,82 @@ public func FfiConverterTypeDevelopError_lift(_ buf: RustBuffer) throws -> Devel
 @Sendable public func FfiConverterTypeDevelopError_lower(_ value: DevelopError) -> RustBuffer {
     return FfiConverterTypeDevelopError.lower(value)
 }
+
+
+/**
+ * The profile an exported TIFF carries.
+ */
+
+public enum ProfileChoice: Equatable, Hashable {
+    
+    case srgb
+    case adobeRgb
+    case proPhoto
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ProfileChoice: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeProfileChoice: FfiConverterRustBuffer {
+    typealias SwiftType = ProfileChoice
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ProfileChoice {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .srgb
+        
+        case 2: return .adobeRgb
+        
+        case 3: return .proPhoto
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ProfileChoice, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .srgb:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .adobeRgb:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .proPhoto:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeProfileChoice_lift(_ buf: RustBuffer) throws -> ProfileChoice {
+    return try FfiConverterTypeProfileChoice.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeProfileChoice_lower(_ value: ProfileChoice) -> RustBuffer {
+    return FfiConverterTypeProfileChoice.lower(value)
+}
+
 /**
  * Inverts and develops an encoded image into sRGB RGBA8.
  */
@@ -761,6 +837,22 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
         FfiConverterFloat.lower(contrast),
         FfiConverterFloat.lower(saturation),
         FfiConverterBool.lower(monochrome),uniffiCallStatus
+    )
+})
+}
+/**
+ * Inverts and develops an encoded image into a 16-bit TIFF with a profile.
+ */
+public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
+        uniffiCallStatus in
+    uniffi_c41_ffi_fn_func_develop_tiff(
+        FfiConverterData.lower(scan),
+        FfiConverterFloat.lower(exposure),
+        FfiConverterFloat.lower(contrast),
+        FfiConverterFloat.lower(saturation),
+        FfiConverterBool.lower(monochrome),
+        FfiConverterTypeProfileChoice_lower(profile),uniffiCallStatus
     )
 })
 }
@@ -781,6 +873,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_c41_ffi_checksum_func_develop_preview() != 8352) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 25840) {
         return InitializationResult.apiChecksumMismatch
     }
 

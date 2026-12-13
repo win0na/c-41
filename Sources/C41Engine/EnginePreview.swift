@@ -54,5 +54,23 @@ public enum EngineDevelop {
             rgba: [UInt8](preview.rgba)
         )
     }
+
+    /// Inverts and develops an encoded scan into a 16-bit sRGB TIFF.
+    public static func tiff(
+        scan: Data,
+        exposure: Double,
+        contrast: Double,
+        saturation: Double,
+        monochrome: Bool
+    ) throws -> Data {
+        try developTiff(
+            scan: scan,
+            exposure: Float(exposure),
+            contrast: Float(contrast),
+            saturation: Float(saturation),
+            monochrome: monochrome,
+            profile: .srgb
+        )
+    }
 }
 #endif

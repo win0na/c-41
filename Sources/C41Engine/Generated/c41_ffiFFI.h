@@ -248,6 +248,11 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
 RustBuffer uniffi_c41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
+#define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
+RustBuffer uniffi_c41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_ALLOC
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_ALLOC
 RustBuffer ffi_c41_ffi_rustbuffer_alloc(uint64_t size, RustCallStatus *_Nonnull out_status
@@ -511,6 +516,12 @@ void ffi_c41_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_Non
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_PREVIEW
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_PREVIEW
 uint16_t uniffi_c41_ffi_checksum_func_develop_preview(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_TIFF
+#define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_TIFF
+uint16_t uniffi_c41_ffi_checksum_func_develop_tiff(void
     
 );
 #endif

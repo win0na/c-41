@@ -34,6 +34,7 @@ public struct DevelopView: View {
     @State private var frame = 0
     @State private var tool: DevelopTool = .tone
     @State private var image: CGImage?
+    @State private var exported = false
 
     public init() {}
 
@@ -54,6 +55,13 @@ public struct DevelopView: View {
             .background(Theme.canvas)
             .navigationTitle("Develop")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Export TIFF") {
+                        export()
+                    }
+                }
+            }
             .task(id: settings) {
                 let values = settings
                 let preview = await Task.detached(priority: .userInitiated) {
@@ -174,8 +182,34 @@ public struct DevelopView: View {
                 }
             }
             .padding(20)
+            if exported {
+                Text("Exported 16-bit TIFF")
+                    .font(.caption)
+                    .foregroundStyle(Theme.accent)
+                    .padding(.bottom, 12)
+            }
         }
         .background(Color(white: 0.11))
+    }
+
+    private func export() {
+        let values = settings
+        Task {
+            let data = await Task.detached(priority: .userInitiated) {
+                try? EngineDevelop.tiff(
+                    scan: SampleScan.data,
+                    exposure: values.exposure,
+                    contrast: values.contrast,
+                    saturation: values.saturation,
+                    monochrome: false
+                )
+            }.value
+            guard let data else { return }
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("c41-export.tiff")
+            try? data.write(to: url)
+            exported = true
+        }
     }
 
     private func slider(
