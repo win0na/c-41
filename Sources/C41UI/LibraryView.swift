@@ -26,7 +26,7 @@ public struct LibraryView: View {
                     List {
                         ForEach(items) { item in
                             Label(item.name, systemImage: "photo")
-                                .accessibilityHint("Imported \(item.importedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .accessibilityHint(Self.imported(item.importedAt))
                         }
                         .onDelete(perform: delete)
                     }
@@ -108,6 +108,10 @@ public struct LibraryView: View {
             }
         }
         load()
+    }
+
+    private static func imported(_ date: Date) -> String {
+        "Imported \(date.formatted(date: .abbreviated, time: .shortened))"
     }
 
     private func catalogURL() throws -> URL {
