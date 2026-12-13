@@ -92,3 +92,35 @@ import Testing
     #expect(stored?.camera == "Pentax 67")
     #expect(stored?.notes == "expired")
 }
+
+@Test func groupsScansByStack() throws {
+    let catalog = try Catalog()
+    try catalog.add(
+        ScanRecord(
+            name: "a.tif",
+            bookmark: Data([1]),
+            importedAt: Date(timeIntervalSince1970: 1),
+            stack: "roll-1"
+        )
+    )
+    try catalog.add(
+        ScanRecord(
+            name: "b.tif",
+            bookmark: Data([2]),
+            importedAt: Date(timeIntervalSince1970: 2),
+            stack: "roll-1"
+        )
+    )
+    try catalog.add(
+        ScanRecord(
+            name: "c.tif",
+            bookmark: Data([3]),
+            importedAt: Date(timeIntervalSince1970: 3),
+            stack: "roll-2"
+        )
+    )
+
+    let stacks = try catalog.stacks()
+    #expect(stacks.map(\.id) == ["roll-2", "roll-1"])
+    #expect(stacks.map(\.scans.count) == [1, 2])
+}

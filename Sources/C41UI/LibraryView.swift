@@ -96,6 +96,7 @@ public struct LibraryView: View {
             message = "The catalog is not open."
             return
         }
+        let stack = UUID().uuidString
         loop: for url in urls {
             let accessing = url.startAccessingSecurityScopedResource()
             defer {
@@ -113,7 +114,8 @@ public struct LibraryView: View {
                         filmStock: film?.filmStock ?? "",
                         iso: film?.iso,
                         camera: film?.camera ?? "",
-                        notes: film?.notes ?? ""
+                        notes: film?.notes ?? "",
+                        stack: stack
                     )
                 )
             } catch {

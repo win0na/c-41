@@ -5,6 +5,17 @@ extension ScanRecord: FetchableRecord, PersistableRecord {
     public static var databaseTableName: String { "scan" }
 }
 
+/// One roll: the scans imported together.
+public struct ScanStack: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let scans: [ScanRecord]
+
+    public init(id: String, scans: [ScanRecord]) {
+        self.id = id
+        self.scans = scans
+    }
+}
+
 /// The scan catalog.
 ///
 /// The catalog stores a security-scoped bookmark for every imported file. It
@@ -32,6 +43,11 @@ public final class Catalog: Sendable {
                 table.column("name", .text).notNull()
                 table.column("bookmark", .blob).notNull()
                 table.column("importedAt", .datetime).notNull()
+            }
+        }
+        migrator.registerMigration("add-stack") { db in
+            try db.alter(table: "scan") { table in
+                table.add(column: "stack", .text).notNull().defaults(to: "")
             }
         }
         migrator.registerMigration("add-film-fields") { db in
@@ -83,6 +99,19 @@ public final class Catalog: Sendable {
                 arguments: [term, term, term, term, term]
             )
         }
+    }
+
+    /// Group the catalog into the rolls each import created.
+    public func stacks() throws -> [ScanStack] {
+        var order: [String] = []
+        var groups: [String: [ScanRecord]] = [:]
+        for item in try items() {
+            if groups[item.stack] == nil {
+                order.append(item.stack)
+            }
+            groups[item.stack, default: []].append(item)
+        }
+        return order.map { ScanStack(id: $0, scans: groups[$0] ?? []) }
     }
 
     public func remove(id: String) throws {

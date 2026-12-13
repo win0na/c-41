@@ -13,6 +13,7 @@ public struct ScanRecord: Codable, Identifiable, Equatable, Sendable {
     public var iso: Int?
     public var camera: String
     public var notes: String
+    public var stack: String
 
     public init(
         id: String = UUID().uuidString,
@@ -22,7 +23,8 @@ public struct ScanRecord: Codable, Identifiable, Equatable, Sendable {
         filmStock: String = "",
         iso: Int? = nil,
         camera: String = "",
-        notes: String = ""
+        notes: String = "",
+        stack: String = ""
     ) {
         self.id = id
         self.name = name
@@ -32,5 +34,6 @@ public struct ScanRecord: Codable, Identifiable, Equatable, Sendable {
         self.iso = iso
         self.camera = camera
         self.notes = notes
+        self.stack = stack
     }
 }
