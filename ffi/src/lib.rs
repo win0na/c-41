@@ -404,6 +404,16 @@ mod tests {
     }
 
     #[test]
+    fn a_vignette_darkens_the_corner() {
+        let (width, height) = (8usize, 8usize);
+        let pixels = vec![[0.8f32, 0.8, 0.8]; width * height];
+        let shaded = add_vignette(pixels, width, height, 100.0);
+        let centre = shaded[(height / 2) * width + width / 2][0];
+        let corner = shaded[0][0];
+        assert!(corner < centre - 0.2, "{corner} vs {centre}");
+    }
+
+    #[test]
     fn grain_changes_the_frame_only_when_asked() {
         let pixels = vec![[0.4f32, 0.5, 0.6]; 64];
         assert_eq!(add_grain(pixels.clone(), 8, 0.0), pixels);
@@ -430,8 +440,9 @@ mod tests {
     #[test]
     fn a_positive_scan_is_not_inverted() {
         let scan = include_bytes!("../tests/fixtures/ramp.png").to_vec();
-        let positive = develop_preview(scan.clone(), 0.0, 0.0, 0.0, false, false, 0.0).unwrap();
-        let inverted = develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0).unwrap();
+        let positive =
+            develop_preview(scan.clone(), 0.0, 0.0, 0.0, false, false, 0.0, 0.0).unwrap();
+        let inverted = develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0).unwrap();
         let light = &positive.rgba[0..4];
         let dark = &inverted.rgba[0..4];
         assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
@@ -641,6 +652,7 @@ pub fn develop_preview(
     monochrome: bool,
     invert: bool,
     grain: f32,
+    vignette: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -675,6 +687,12 @@ pub fn develop_preview(
         decoded.pixels.clone()
     };
     let converted = add_grain(converted, decoded.width as usize, grain);
+    let converted = add_vignette(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        vignette,
+    );
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -867,6 +885,32 @@ fn add_grain(mut pixels: Vec<[f32; 3]>, width: usize, amount: f32) -> Vec<[f32; 
     pixels
 }
 
+/// Darken the frame toward its corners.
+fn add_vignette(
+    mut pixels: Vec<[f32; 3]>,
+    width: usize,
+    height: usize,
+    amount: f32,
+) -> Vec<[f32; 3]> {
+    if amount <= 0.0 || width == 0 || height == 0 {
+        return pixels;
+    }
+    let strength = (amount / 100.0).clamp(0.0, 1.0) * 0.8;
+    let centre_x = width as f32 / 2.0;
+    let centre_y = height as f32 / 2.0;
+    let corner = (centre_x * centre_x + centre_y * centre_y).sqrt();
+    for (index, pixel) in pixels.iter_mut().enumerate() {
+        let x = (index % width) as f32 - centre_x;
+        let y = (index / width) as f32 - centre_y;
+        let radius = ((x * x + y * y).sqrt() / corner).clamp(0.0, 1.0);
+        let falloff = 1.0 - strength * radius * radius;
+        for value in pixel.iter_mut() {
+            *value *= falloff;
+        }
+    }
+    pixels
+}
+
 fn grain_at(x: usize, y: usize) -> f32 {
     let mut bits = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
@@ -904,6 +948,7 @@ pub fn develop_tiff(
     profile: ProfileChoice,
     invert: bool,
     grain: f32,
+    vignette: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -938,5 +983,11 @@ pub fn develop_tiff(
         decoded.pixels.clone()
     };
     let converted = add_grain(converted, decoded.width as usize, grain);
+    let converted = add_vignette(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        vignette,
+    );
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }

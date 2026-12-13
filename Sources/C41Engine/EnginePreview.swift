@@ -49,7 +49,8 @@ public enum EngineDevelop {
         saturation: Double,
         monochrome: Bool,
         invert: Bool,
-        grain: Double
+        grain: Double,
+        vignette: Double
     ) throws -> EnginePreview {
         let preview = try developPreview(
             scan: scan,
@@ -58,7 +59,8 @@ public enum EngineDevelop {
             saturation: Float(saturation),
             monochrome: monochrome,
             invert: invert,
-            grain: Float(grain)
+            grain: Float(grain),
+            vignette: Float(vignette)
         )
         return EnginePreview(
             width: Int(preview.width),
@@ -115,7 +117,8 @@ public enum EngineDevelop {
         saturation: Double,
         monochrome: Bool,
         invert: Bool,
-        grain: Double
+        grain: Double,
+        vignette: Double
     ) throws -> Data {
         try developTiff(
             scan: scan,
@@ -125,7 +128,8 @@ public enum EngineDevelop {
             monochrome: monochrome,
             profile: .srgb,
             invert: invert,
-            grain: Float(grain)
+            grain: Float(grain),
+            vignette: Float(vignette)
         )
     }
 }

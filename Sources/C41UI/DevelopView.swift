@@ -30,6 +30,7 @@ struct DevelopSettings: Equatable {
     var contrast = 0.0
     var saturation = 0.0
     var grain = 0.0
+    var vignette = 0.0
 }
 
 public struct DevelopView: View {
@@ -102,7 +103,8 @@ public struct DevelopView: View {
                         saturation: values.saturation,
                         monochrome: false,
                         invert: values.inversion,
-                        grain: values.grain
+                        grain: values.grain,
+                        vignette: values.vignette
                     )
                 }.value
                 self.preview = preview
@@ -204,6 +206,7 @@ public struct DevelopView: View {
                         .font(.headline)
                     slider("Exposure", value: $settings.exposure, range: -5...5)
                     slider("Contrast", value: $settings.contrast, range: -100...100)
+                    slider("Vignette", value: $settings.vignette, range: 0...100)
                 case .colour:
                     Text("Colour")
                         .font(.headline)
@@ -300,7 +303,8 @@ public struct DevelopView: View {
                     saturation: values.saturation,
                     monochrome: false,
                     invert: values.inversion,
-                    grain: values.grain
+                    grain: values.grain,
+                    vignette: values.vignette
                 )
             }.value
             guard let data else { return }
