@@ -58,6 +58,9 @@ public struct DevelopView: View {
     @State private var dust: [EngineDustSpot] = []
     @State private var dustThreshold = 0.08
     @State private var exported = false
+    @State private var undoStack: [DevelopSettings] = []
+    @State private var redoStack: [DevelopSettings] = []
+    @State private var editStart: DevelopSettings?
 
     public init(
         scan: Data? = nil,
@@ -95,6 +98,16 @@ public struct DevelopView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Done") { dismiss() }
                     }
+                }
+                ToolbarItemGroup(placement: .secondaryAction) {
+                    Button("Undo", systemImage: "arrow.uturn.backward") {
+                        undo()
+                    }
+                    .disabled(undoStack.isEmpty)
+                    Button("Redo", systemImage: "arrow.uturn.forward") {
+                        redo()
+                    }
+                    .disabled(redoStack.isEmpty)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Export TIFF") {
@@ -325,6 +338,24 @@ public struct DevelopView: View {
         dust = EngineDevelop.dust(preview, threshold: Float(dustThreshold))
     }
 
+    private func record(_ before: DevelopSettings) {
+        guard before != settings else { return }
+        undoStack.append(before)
+        redoStack.removeAll()
+    }
+
+    private func undo() {
+        guard let last = undoStack.popLast() else { return }
+        redoStack.append(settings)
+        settings = last
+    }
+
+    private func redo() {
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(settings)
+        settings = next
+    }
+
     private func export() {
         let values = settings
         Task {
@@ -369,8 +400,19 @@ public struct DevelopView: View {
                     .foregroundStyle(.secondary)
             }
             .font(.subheadline)
-            Slider(value: value, in: range)
-                .accessibilityLabel(title)
+            Slider(
+                value: value,
+                in: range,
+                onEditingChanged: { editing in
+                    if editing {
+                        editStart = settings
+                    } else if let before = editStart {
+                        record(before)
+                        editStart = nil
+                    }
+                }
+            )
+            .accessibilityLabel(title)
         }
     }
 }
