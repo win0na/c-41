@@ -134,9 +134,13 @@ jobs:
           set -o pipefail
           /usr/bin/time -p xcodebuild build-for-testing \
             -scheme c41 \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination "id=$SIM_UDID" \
             -derivedDataPath "$PWD/build" \
             -parallel-testing-enabled NO \
+            ONLY_ACTIVE_ARCH=YES \
+            ARCHS=arm64 \
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO \
+            ENABLE_MODULE_VERIFIER=NO \
             | tee xcodebuild.log
       - name: Wait for the iPad
         if: needs.changes.outputs.simulator == 'true'
@@ -155,6 +159,8 @@ jobs:
             -only-testing:C41UITests \
             -resultBundlePath "$PWD/TestResults.xcresult" \
             -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
+            -enableCodeCoverage NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
             | tee -a xcodebuild.log
