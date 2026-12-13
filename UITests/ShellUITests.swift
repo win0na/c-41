@@ -49,6 +49,10 @@ final class ShellUITests: XCTestCase {
             "the detail inspector lost the noise control"
         )
         XCTAssertTrue(app.sliders["Grain"].exists, "the grain control did not appear")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["longEdge"].waitForExistence(timeout: 5),
+            "the detail inspector lost the long edge picker"
+        )
         app.buttons["Crop"].firstMatch.tap()
         XCTAssertTrue(
             app.sliders["Left"].waitForExistence(timeout: 5),

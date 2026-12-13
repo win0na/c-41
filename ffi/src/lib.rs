@@ -433,6 +433,7 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0,
         )
         .unwrap();
         let sharp = develop_tiff(
@@ -462,11 +463,27 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0,
         )
         .unwrap();
         let a = decode_rgb(&plain).unwrap().pixels;
         let b = decode_rgb(&sharp).unwrap().pixels;
         assert!(a.iter().zip(&b).any(|(x, y)| x != y));
+    }
+
+    #[test]
+    fn resizing_keeps_the_aspect() {
+        let mut pixels = Vec::new();
+        for y in 0..4u32 {
+            for x in 0..8u32 {
+                pixels.push([x as f32, y as f32, 0.0]);
+            }
+        }
+        let (small, w, h) = resample(pixels.clone(), 8, 4, 4);
+        assert_eq!((w, h), (4, 2));
+        assert_eq!(small.len(), 8);
+        assert_eq!(resample(pixels.clone(), 8, 4, 0), (pixels.clone(), 8, 4));
+        assert_eq!(resample(pixels.clone(), 8, 4, 8), (pixels, 8, 4));
     }
 
     #[test]
@@ -1649,6 +1666,39 @@ fn straighten_pixels(
     (out, nw, nh)
 }
 
+/// Scale a row-major frame so its long edge is at most `long_edge`.
+///
+/// A zero or oversized long edge, and an empty frame, come back unchanged. The
+/// output is sampled bilinearly with an edge clamp, so the aspect holds.
+fn resample(
+    pixels: Vec<[f32; 3]>,
+    width: u32,
+    height: u32,
+    long_edge: u32,
+) -> (Vec<[f32; 3]>, u32, u32) {
+    if long_edge == 0 || long_edge >= width.max(height) || pixels.is_empty() {
+        return (pixels, width, height);
+    }
+    let scale = long_edge as f32 / width.max(height) as f32;
+    let nw = ((width as f32 * scale).round() as u32).max(1);
+    let nh = ((height as f32 * scale).round() as u32).max(1);
+    let mut out = Vec::with_capacity((nw * nh) as usize);
+    for dy in 0..nh {
+        for dx in 0..nw {
+            let sx = (dx as f32 + 0.5) * width as f32 / nw as f32 - 0.5;
+            let sy = (dy as f32 + 0.5) * height as f32 / nh as f32 - 0.5;
+            out.push(sample_bilinear(
+                &pixels,
+                width as usize,
+                height as usize,
+                sx,
+                sy,
+            ));
+        }
+    }
+    (out, nw, nh)
+}
+
 /// Sample a row-major frame at a fractional point with an edge clamp.
 fn sample_bilinear(pixels: &[[f32; 3]], width: usize, height: usize, x: f32, y: f32) -> [f32; 3] {
     let max_x = (width - 1) as f32;
@@ -1706,6 +1756,7 @@ pub fn develop_tiff(
     straighten: f32,
     shadow_tint: f32,
     highlight_tint: f32,
+    long_edge: u32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1768,13 +1819,6 @@ pub fn develop_tiff(
     let converted = add_curve(converted, curve);
     let converted = add_split_toning(converted, shadow_tint, highlight_tint);
     let converted = apply_mixer(converted, mix_red, mix_green);
-    let converted = add_sharpen(
-        converted,
-        decoded.width as usize,
-        decoded.height as usize,
-        output_sharpen,
-        0.0,
-    );
     let (converted, width, height) = crop_pixels(
         converted,
         decoded.width,
@@ -1786,5 +1830,13 @@ pub fn develop_tiff(
     );
     let (converted, width, height) = rotate_flip(converted, width, height, rotation, flip);
     let (converted, width, height) = straighten_pixels(converted, width, height, straighten);
+    let (converted, width, height) = resample(converted, width, height, long_edge);
+    let converted = add_sharpen(
+        converted,
+        width as usize,
+        height as usize,
+        output_sharpen,
+        0.0,
+    );
     export_samples(&converted, width, height, options).map_err(failed)
 }

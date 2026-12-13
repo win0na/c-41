@@ -1053,7 +1053,7 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
 /**
  * Inverts and develops an encoded image into a 16-bit TIFF with a profile.
  */
-public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float)throws  -> Data  {
+public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float, longEdge: UInt32)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_tiff(
@@ -1082,7 +1082,8 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
         FfiConverterBool.lower(flip),
         FfiConverterFloat.lower(straighten),
         FfiConverterFloat.lower(shadowTint),
-        FfiConverterFloat.lower(highlightTint),uniffiCallStatus
+        FfiConverterFloat.lower(highlightTint),
+        FfiConverterUInt32.lower(longEdge),uniffiCallStatus
     )
 })
 }
@@ -1122,7 +1123,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_c41_ffi_checksum_func_develop_preview() != 36356) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 62533) {
+    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 64302) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_c41_ffi_checksum_func_heal_dust() != 32691) {

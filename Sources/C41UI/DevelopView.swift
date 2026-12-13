@@ -50,6 +50,7 @@ struct DevelopSettings: Equatable {
     var straighten = 0.0
     var shadowTint = 0.0
     var highlightTint = 0.0
+    var longEdge = 0
 }
 
 public struct DevelopView: View {
@@ -301,6 +302,13 @@ public struct DevelopView: View {
                     slider("Halation", value: $settings.halation, range: 0...100)
                     slider("Noise", value: $settings.noise, range: 0...100)
                     slider("Output sharpen", value: $settings.outputSharpen, range: 0...100)
+                    Picker("Long edge", selection: $settings.longEdge) {
+                        Text("Original").tag(0)
+                        Text("2048").tag(2048)
+                        Text("3072").tag(3072)
+                        Text("4096").tag(4096)
+                    }
+                    .accessibilityIdentifier("longEdge")
                     Text("Dust")
                         .font(.headline)
                     HStack {
@@ -420,7 +428,8 @@ public struct DevelopView: View {
                     flip: values.flip,
                     straighten: values.straighten,
                     shadowTint: values.shadowTint,
-                    highlightTint: values.highlightTint
+                    highlightTint: values.highlightTint,
+                    longEdge: UInt32(values.longEdge)
                 )
             }.value
             guard let data else { return }

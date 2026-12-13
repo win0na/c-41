@@ -188,7 +188,8 @@ public enum EngineDevelop {
         flip: Bool,
         straighten: Double,
         shadowTint: Double,
-        highlightTint: Double
+        highlightTint: Double,
+        longEdge: UInt32
     ) throws -> Data {
         try developTiff(
             scan: scan,
@@ -216,7 +217,8 @@ public enum EngineDevelop {
             flip: flip,
             straighten: Float(straighten),
             shadowTint: Float(shadowTint),
-            highlightTint: Float(highlightTint)
+            highlightTint: Float(highlightTint),
+            longEdge: longEdge
         )
     }
 }
