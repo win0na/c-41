@@ -187,6 +187,8 @@ pub struct ExportOptions {
     pub exposure: f32,
     /// Contrast in the engine's slider units, -100..100, applied after exposure.
     pub contrast: f32,
+    /// Saturation in the engine's slider units, -100..100, applied after tone.
+    pub saturation: f32,
 }
 
 fn encode_for_profile(pixel: [f32; 3], options: ExportOptions, tone: Option<&ToneMap>) -> [f32; 3] {
@@ -196,10 +198,7 @@ fn encode_for_profile(pixel: [f32; 3], options: ExportOptions, tone: Option<&Ton
     };
     let gain = options.exposure.exp2();
     let linear = linear.map(|value| value * gain);
-    let linear = match tone {
-        Some(tone) => apply_contrast(linear, tone),
-        None => linear,
-    };
+    let linear = apply_develop(linear, tone, options.saturation);
     let target = options.profile.named().rgb_space();
     let matrix = NamedSpace::Srgb.rgb_space().to_space(&target);
     let trc = options.profile.trc();
@@ -232,19 +231,46 @@ pub fn decode_rgb(bytes: &[u8]) -> Result<DecodedScan, String> {
     })
 }
 
-/// The engine's display tone map on luminance: scale the pixel about its
-/// luminance in linear Rec.2020, then come back to sRGB primaries.
-fn apply_contrast(pixel: [f32; 3], tone: &ToneMap) -> [f32; 3] {
+/// The engine's display chain after exposure: tone on luminance, then chroma,
+/// then a gamut map into sRGB primaries.
+fn apply_develop(pixel: [f32; 3], tone: Option<&ToneMap>, saturation: f32) -> [f32; 3] {
+    if tone.is_none() && saturation == 0.0 {
+        return pixel;
+    }
     let srgb = NamedSpace::Srgb.rgb_space();
     let working = srgb
         .to_space(&NamedSpace::Rec2020.rgb_space())
         .apply_f32(pixel);
+    let working = match tone {
+        Some(tone) => apply_tone(working, tone),
+        None => working,
+    };
+    let working = if saturation == 0.0 {
+        working
+    } else {
+        let mut lab = lightcraft_color::perceptual::oklab_from_2020(working);
+        let gain = 1.0 + saturation / 100.0;
+        lab[1] *= gain;
+        lab[2] *= gain;
+        lightcraft_color::perceptual::oklab_to_2020(lab)
+    };
+    let out = NamedSpace::Rec2020
+        .rgb_space()
+        .to_space(&srgb)
+        .apply_f32(working);
+    let luma = srgb.luma();
+    craft_develop::finish::gamut_map_to(out, [luma[0] as f32, luma[1] as f32, luma[2] as f32], 1.0)
+        .0
+}
+
+/// The tone map on luminance with over-peak desaturation, in linear Rec.2020.
+fn apply_tone(working: [f32; 3], tone: &ToneMap) -> [f32; 3] {
     let luma = NamedSpace::Rec2020.rgb_space().luma();
     let luminance = (f64::from(working[0]) * luma[0]
         + f64::from(working[1]) * luma[1]
         + f64::from(working[2]) * luma[2]) as f32;
     if luminance <= 1e-9 {
-        return pixel;
+        return working;
     }
     let mapped = tone.apply(luminance);
     let mut scaled = working.map(|value| value * mapped / luminance);
@@ -253,13 +279,7 @@ fn apply_contrast(pixel: [f32; 3], tone: &ToneMap) -> [f32; 3] {
         let t = ((max - 1.0) / (max - mapped).max(1e-6)).clamp(0.0, 1.0);
         scaled = scaled.map(|value| value + (mapped - value) * t);
     }
-    let out = NamedSpace::Rec2020
-        .rgb_space()
-        .to_space(&srgb)
-        .apply_f32(scaled);
-    let luma = srgb.luma();
-    craft_develop::finish::gamut_map_to(out, [luma[0] as f32, luma[1] as f32, luma[2] as f32], 1.0)
-        .0
+    scaled
 }
 
 fn quantize(value: f32) -> u16 {
@@ -322,6 +342,7 @@ mod tests {
                 neutral: None,
                 exposure: 0.0,
                 contrast: 0.0,
+                saturation: 0.0,
             };
             let tiff = export_samples(&converted, w, h, options).unwrap();
             let decoded = decode_rgb(&tiff).unwrap();
@@ -349,6 +370,7 @@ mod tests {
                 neutral: None,
                 exposure: 0.0,
                 contrast: 0.0,
+                saturation: 0.0,
             },
         )
         .unwrap();
@@ -362,6 +384,7 @@ mod tests {
                 neutral: None,
                 exposure: -1.0,
                 contrast: 0.0,
+                saturation: 0.0,
             },
         )
         .unwrap();
@@ -380,6 +403,7 @@ mod tests {
                 neutral: None,
                 exposure: 0.0,
                 contrast: 0.0,
+                saturation: 0.0,
             },
         )
         .unwrap();
@@ -393,6 +417,7 @@ mod tests {
                 neutral: None,
                 exposure: -1.0,
                 contrast: 0.0,
+                saturation: 0.0,
             },
         )
         .unwrap();
@@ -410,6 +435,7 @@ mod tests {
             neutral: None,
             exposure: 0.0,
             contrast,
+            saturation: 0.0,
         };
         let plain = decode_rgb(&export_samples(&pixels, 2, 2, options(0.0)).unwrap()).unwrap();
         let more = decode_rgb(&export_samples(&pixels, 2, 2, options(40.0)).unwrap()).unwrap();
@@ -417,6 +443,30 @@ mod tests {
         let more = more.pixels[0][0];
         assert!(more > plain, "contrast {plain} did not rise to {more}");
         assert!(more.is_finite() && more <= 1.0);
+    }
+
+    #[test]
+    fn saturation_scales_chroma() {
+        let pixels = vec![[0.5f32, 0.3, 0.1]; 4];
+        let options = |saturation| ExportOptions {
+            encoding: Encoding::Linear,
+            profile: Profile::Srgb,
+            neutral: None,
+            exposure: 0.0,
+            contrast: 0.0,
+            saturation,
+        };
+        let spread = |p: [f32; 3]| p[0].max(p[1]).max(p[2]) - p[0].min(p[1]).min(p[2]);
+        let plain = decode_rgb(&export_samples(&pixels, 2, 2, options(0.0)).unwrap())
+            .unwrap()
+            .pixels[0];
+        let more = decode_rgb(&export_samples(&pixels, 2, 2, options(40.0)).unwrap())
+            .unwrap()
+            .pixels[0];
+        assert!(
+            spread(more) > spread(plain),
+            "{plain:?} did not gain chroma: {more:?}"
+        );
     }
 
     #[test]

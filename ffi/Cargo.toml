@@ -10,4 +10,5 @@ crate-type = ["rlib", "cdylib", "staticlib"]
 [dependencies]
 craft-develop.workspace = true
 lightcraft-codecs.workspace = true
+lightcraft-color.workspace = true
 lightcraft-film.workspace = true

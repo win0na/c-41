@@ -515,6 +515,7 @@ fn export(args: &[String]) -> Result<bool, String> {
                 neutral: None,
                 exposure,
                 contrast: 0.0,
+                saturation: 0.0,
             },
         )?;
         let exported = dir.join(format!("c41-{name}.tiff"));
@@ -528,12 +529,13 @@ fn export(args: &[String]) -> Result<bool, String> {
     // Non-identity develop: c41 applies -1 EV itself; the CLI applies the same
     // setting to c41's unexposed export. Comparing those two compares the
     // develop stages, not one implementation against itself.
-    let options = |exposure, contrast| c41_ffi::ExportOptions {
+    let options = |exposure, contrast, saturation| c41_ffi::ExportOptions {
         encoding: c41_ffi::Encoding::Srgb,
         profile: c41_ffi::Profile::Srgb,
         neutral: None,
         exposure,
         contrast,
+        saturation,
     };
     let base = c41_ffi::export_tiff(
         &pixels,
@@ -541,7 +543,7 @@ fn export(args: &[String]) -> Result<bool, String> {
         height,
         &analysis,
         &c41_ffi::Params::default(),
-        options(0.0, 0.0),
+        options(0.0, 0.0, 0.0),
     )?;
     let exposed = c41_ffi::export_tiff(
         &pixels,
@@ -549,7 +551,7 @@ fn export(args: &[String]) -> Result<bool, String> {
         height,
         &analysis,
         &c41_ffi::Params::default(),
-        options(-1.0, 0.0),
+        options(-1.0, 0.0, 0.0),
     )?;
     let base_path = dir.join("c41-develop.tiff");
     std::fs::write(&base_path, &base).map_err(|e| format!("{}: {e}", base_path.display()))?;
@@ -566,7 +568,7 @@ fn export(args: &[String]) -> Result<bool, String> {
         height,
         &analysis,
         &c41_ffi::Params::default(),
-        options(0.0, 40.0),
+        options(0.0, 40.0, 0.0),
     )?;
     let settings = dir.join("contrast.json");
     std::fs::write(&settings, r#"{"light":{"contrast":40.0}}"#)
@@ -574,6 +576,21 @@ fn export(args: &[String]) -> Result<bool, String> {
     let rendered = dir.join("cli-from-contrast.png");
     run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
     ok &= compare_export("contrast", &contrasted, &rendered, args.tolerance)?;
+
+    let saturated = c41_ffi::export_tiff(
+        &pixels,
+        width,
+        height,
+        &analysis,
+        &c41_ffi::Params::default(),
+        options(0.0, 0.0, 40.0),
+    )?;
+    let settings = dir.join("saturation.json");
+    std::fs::write(&settings, r#"{"color":{"saturation":40.0}}"#)
+        .map_err(|e| format!("{}: {e}", settings.display()))?;
+    let rendered = dir.join("cli-from-saturation.png");
+    run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
+    ok &= compare_export("saturation", &saturated, &rendered, args.tolerance)?;
     Ok(ok)
 }
 
