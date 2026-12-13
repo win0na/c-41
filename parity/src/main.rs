@@ -27,6 +27,7 @@ struct Fixture {
     pixels: Vec<[f32; 3]>,
     params: Params,
     encoding: Encoding,
+    base: Option<[f32; 3]>,
 }
 
 fn main() -> ExitCode {
@@ -109,6 +110,7 @@ fn fixtures() -> Vec<Fixture> {
             pixels: negative(128, 96, [0.92, 0.72, 0.45], 1.8, 8),
             params: Params::default(),
             encoding: Encoding::Srgb,
+            base: None,
         },
         Fixture {
             name: "monochrome",
@@ -117,6 +119,7 @@ fn fixtures() -> Vec<Fixture> {
             pixels: negative(96, 96, [0.9, 0.9, 0.9], 1.6, 6),
             params: mono,
             encoding: Encoding::Srgb,
+            base: None,
         },
         Fixture {
             name: "low-contrast",
@@ -125,6 +128,7 @@ fn fixtures() -> Vec<Fixture> {
             pixels: negative(80, 64, [0.88, 0.78, 0.6], 0.7, 5),
             params: Params::default(),
             encoding: Encoding::Srgb,
+            base: None,
         },
         Fixture {
             name: "linear-scan",
@@ -133,6 +137,7 @@ fn fixtures() -> Vec<Fixture> {
             pixels: negative(80, 64, [0.9, 0.7, 0.42], 1.4, 5),
             params: Params::default(),
             encoding: Encoding::Linear,
+            base: Some([0.9, 0.78, 0.6]),
         },
     ]
 }
@@ -186,7 +191,7 @@ fn film() -> bool {
                 continue;
             }
         };
-        let analysis = match c41_ffi::analysis(&measurement, None) {
+        let analysis = match c41_ffi::analysis(&measurement, fixture.base) {
             Ok(a) => a,
             Err(e) => {
                 println!("  {}: analysis failed: {e}", fixture.name);
@@ -444,20 +449,38 @@ fn export(args: &[String]) -> Result<bool, String> {
         c41_ffi::measure_scan(&pixels, width, height, &c41_ffi::ScanSettings::default())?;
     let analysis = c41_ffi::analysis(&measurement, None)?;
 
+    let mono = c41_ffi::Params {
+        monochrome: true,
+        ..c41_ffi::Params::default()
+    };
     let mut ok = true;
-    for (profile, name) in [
-        (c41_ffi::Profile::Srgb, "srgb"),
-        (c41_ffi::Profile::AdobeRgb, "adobe-rgb"),
-        (c41_ffi::Profile::ProPhoto, "prophoto"),
+    for (name, profile, params) in [
+        ("srgb", c41_ffi::Profile::Srgb, c41_ffi::Params::default()),
+        (
+            "adobe-rgb",
+            c41_ffi::Profile::AdobeRgb,
+            c41_ffi::Params::default(),
+        ),
+        (
+            "prophoto",
+            c41_ffi::Profile::ProPhoto,
+            c41_ffi::Params::default(),
+        ),
+        ("monochrome", c41_ffi::Profile::Srgb, mono),
+        ("linear", c41_ffi::Profile::Srgb, c41_ffi::Params::default()),
     ] {
         let tiff = c41_ffi::export_tiff(
             &pixels,
             width,
             height,
             &analysis,
-            &c41_ffi::Params::default(),
+            &params,
             c41_ffi::ExportOptions {
-                encoding: c41_ffi::Encoding::Srgb,
+                encoding: if name == "linear" {
+                    c41_ffi::Encoding::Linear
+                } else {
+                    c41_ffi::Encoding::Srgb
+                },
                 profile,
                 neutral: None,
             },
