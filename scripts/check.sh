@@ -29,6 +29,11 @@ swift test
 if ! $fast; then
     CARGO_TARGET_DIR="$PWD/target/engine" \
         cargo test --locked --manifest-path engine/Cargo.toml -p lightcraft-film
+    CARGO_TARGET_DIR="$PWD/target/engine" \
+        cargo build --locked --manifest-path engine/Cargo.toml -p lightcraft-cli
+    ./scripts/parity.sh cli --cli "$PWD/target/engine/debug/lightcraft-cli"
+    ./scripts/parity.sh cli --cli "$PWD/target/engine/debug/lightcraft-cli" \
+        --actual "$PWD/target/parity/reference-a.png"
     ./scripts/parity.sh
     ./scripts/docs.sh
 fi

@@ -62,8 +62,9 @@ fn usage() {
     println!("usage: c41-parity [film|cli] [options]");
     println!("  film                 tables against the exact path (the default)");
     println!(
-        "  cli --cli PATH --input PHOTO [--settings FILE] [--size N] [--actual PNG] [--tolerance N]"
+        "  cli --cli PATH [--input PHOTO] [--settings FILE] [--size N] [--actual PNG] [--tolerance N]"
     );
+    println!("                       without --input, renders a generated fixture twice");
 }
 
 fn negative(width: u32, height: u32, base: [f32; 3], density: f32, border: u32) -> Vec<[f32; 3]> {
@@ -226,7 +227,7 @@ fn film() -> bool {
 
 struct CliArgs {
     cli: PathBuf,
-    input: PathBuf,
+    input: Option<PathBuf>,
     settings: Option<PathBuf>,
     size: u32,
     actual: Option<PathBuf>,
@@ -237,9 +238,9 @@ fn parse_cli(args: &[String]) -> Result<CliArgs, String> {
     let mut cli = std::env::var_os("LIGHTCRAFT_CLI")
         .map(PathBuf::from)
         .unwrap_or_else(|| "lightcraft-cli".into());
-    let mut input = PathBuf::from("engine/docs/images/ba-earthrise.jpg");
+    let mut input = None;
     let mut settings = None;
-    let mut size = 512u32;
+    let mut size = 256u32;
     let mut actual = None;
     let mut tolerance = 2u8;
     let mut i = 0;
@@ -252,7 +253,7 @@ fn parse_cli(args: &[String]) -> Result<CliArgs, String> {
         };
         match args[i].as_str() {
             "--cli" => cli = value(&mut i)?.into(),
-            "--input" => input = value(&mut i)?.into(),
+            "--input" => input = Some(value(&mut i)?.into()),
             "--settings" => settings = Some(value(&mut i)?.into()),
             "--size" => {
                 size = value(&mut i)?
@@ -279,11 +280,50 @@ fn parse_cli(args: &[String]) -> Result<CliArgs, String> {
     })
 }
 
+/// Write the deterministic scan the CLI renders when no input is given.
+///
+/// A neutral border, a colour ramp, and a few patches exercise the develop
+/// pipeline without shipping a photo. The bytes are identical on every run.
+fn write_fixture(path: &Path) -> Result<(), String> {
+    let (width, height) = (256u32, 192u32);
+    let file = File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder
+        .write_header()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut data = Vec::with_capacity((width * height * 3) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let border = x < 8 || y < 8 || x >= width - 8 || y >= height - 8;
+            let [r, g, b] = if border {
+                [235, 235, 230]
+            } else {
+                let fx = ((x - 8) * 255 / (width - 16)) as u8;
+                let fy = ((y - 8) * 255 / (height - 16)) as u8;
+                let mean = (u16::from(fx) + u16::from(fy)) / 2;
+                [fx, fy, mean as u8]
+            };
+            data.extend_from_slice(&[r, g, b]);
+        }
+    }
+    writer
+        .write_image_data(&data)
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
 fn cli(args: &[String]) -> Result<bool, String> {
-    let args = parse_cli(args)?;
+    let mut args = parse_cli(args)?;
     println!("parity: cli");
     let dir = Path::new("target/parity");
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+
+    if args.input.is_none() {
+        let fixture = dir.join("input.png");
+        write_fixture(&fixture)?;
+        args.input = Some(fixture);
+    }
 
     let first = dir.join("reference-a.png");
     let second = dir.join("reference-b.png");
@@ -322,10 +362,14 @@ fn cli(args: &[String]) -> Result<bool, String> {
 }
 
 fn render(args: &CliArgs, out: &Path) -> Result<(), String> {
+    let input = args
+        .input
+        .as_deref()
+        .ok_or_else(|| "render: no input".to_string())?;
     let mut command = Command::new(&args.cli);
     command
         .arg("render")
-        .arg(&args.input)
+        .arg(input)
         .arg("-o")
         .arg(out)
         .arg("--size")
@@ -405,4 +449,32 @@ fn pixel_stats(reference: &[[u8; 4]], candidate: &[[u8; 4]]) -> Stats8 {
 struct Stats8 {
     worst: u8,
     mean: f64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_fixture_is_byte_stable() {
+        let dir = std::env::temp_dir().join("c41-parity-fixture");
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.png");
+        let b = dir.join("b.png");
+        write_fixture(&a).unwrap();
+        write_fixture(&b).unwrap();
+        assert_eq!(std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap());
+        let (width, height, pixels) = decode(&a).unwrap();
+        assert_eq!((width, height), (256, 192));
+        assert!(pixels.iter().all(|p| p[3] == 255));
+    }
+
+    #[test]
+    fn stats_report_the_worst_channel() {
+        let a = vec![[10, 20, 30, 255]];
+        let b = vec![[10, 22, 30, 255]];
+        let stats = pixel_stats(&a, &b);
+        assert_eq!(stats.worst, 2);
+        assert!((stats.mean - 0.5).abs() < 1e-9);
+    }
 }
