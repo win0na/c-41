@@ -126,6 +126,7 @@ jobs:
       - name: Start the iPad
         if: needs.changes.outputs.simulator == 'true'
         run: |
+          # shellcheck disable=SC2016
           UDID=$(xcrun simctl list -j devices available | python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
@@ -138,17 +139,15 @@ jobs:
           ')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
           /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
-            2>&1 | tee boot.log
-      - name: Quiet the iPad
-        if: needs.changes.outputs.simulator == 'true'
-        run: |
-          for label in com.apple.intelligenceplatformd com.apple.diagnosticd \
-            com.apple.Spotlight com.apple.mds com.apple.linkd com.apple.swcd; do
-            xcrun simctl spawn "$SIM_UDID" launchctl bootout "system/$label" \
+            2>&1 | tee -a boot.log
+          for label in com.apple.intelligenceplatformd \
+            com.apple.diagnosticd com.apple.Spotlight; do
+            xcrun simctl spawn "$UDID" launchctl disable "system/$label" \
               2>/dev/null || true
           done
-          xcrun simctl spawn "$SIM_UDID" ps -Ao pid,pcpu,comm \
-            | sort -k2 -nr | head -10 || true
+          /usr/bin/time -p xcrun simctl shutdown "$UDID" 2>&1 | tee -a boot.log
+          /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
+            2>&1 | tee -a boot.log
       - name: Run the UI tests
         if: needs.changes.outputs.simulator == 'true'
         run: |
