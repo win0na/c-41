@@ -29,6 +29,7 @@ struct DevelopSettings: Equatable {
     var exposure = 0.0
     var contrast = 0.0
     var saturation = 0.0
+    var grain = 0.0
 }
 
 public struct DevelopView: View {
@@ -100,7 +101,8 @@ public struct DevelopView: View {
                         contrast: values.contrast,
                         saturation: values.saturation,
                         monochrome: false,
-                        invert: values.inversion
+                        invert: values.inversion,
+                        grain: values.grain
                     )
                 }.value
                 self.preview = preview
@@ -225,6 +227,7 @@ public struct DevelopView: View {
                         }
                     }
                     Divider()
+                    slider("Grain", value: $settings.grain, range: 0...100)
                     Text("Dust")
                         .font(.headline)
                     HStack {
@@ -296,7 +299,8 @@ public struct DevelopView: View {
                     contrast: values.contrast,
                     saturation: values.saturation,
                     monochrome: false,
-                    invert: values.inversion
+                    invert: values.inversion,
+                    grain: values.grain
                 )
             }.value
             guard let data else { return }

@@ -404,6 +404,20 @@ mod tests {
     }
 
     #[test]
+    fn grain_changes_the_frame_only_when_asked() {
+        let pixels = vec![[0.4f32, 0.5, 0.6]; 64];
+        assert_eq!(add_grain(pixels.clone(), 8, 0.0), pixels);
+        let grainy = add_grain(pixels.clone(), 8, 60.0);
+        assert!(grainy.iter().flatten().any(|v| (v - 0.5).abs() > 1e-4));
+        assert!(
+            grainy
+                .iter()
+                .flatten()
+                .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
+        );
+    }
+
+    #[test]
     fn a_flat_frame_has_no_dust() {
         let (w, h) = (16u32, 16u32);
         let mut rgba = vec![40u8; (w * h * 4) as usize];
@@ -416,8 +430,8 @@ mod tests {
     #[test]
     fn a_positive_scan_is_not_inverted() {
         let scan = include_bytes!("../tests/fixtures/ramp.png").to_vec();
-        let positive = develop_preview(scan.clone(), 0.0, 0.0, 0.0, false, false).unwrap();
-        let inverted = develop_preview(scan, 0.0, 0.0, 0.0, false, true).unwrap();
+        let positive = develop_preview(scan.clone(), 0.0, 0.0, 0.0, false, false, 0.0).unwrap();
+        let inverted = develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0).unwrap();
         let light = &positive.rgba[0..4];
         let dark = &inverted.rgba[0..4];
         assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
@@ -618,6 +632,7 @@ pub struct Preview {
 
 /// Inverts and develops an encoded image into sRGB RGBA8.
 #[uniffi::export]
+#[allow(clippy::too_many_arguments)]
 pub fn develop_preview(
     scan: Vec<u8>,
     exposure: f32,
@@ -625,6 +640,7 @@ pub fn develop_preview(
     saturation: f32,
     monochrome: bool,
     invert: bool,
+    grain: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -658,6 +674,7 @@ pub fn develop_preview(
     } else {
         decoded.pixels.clone()
     };
+    let converted = add_grain(converted, decoded.width as usize, grain);
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -835,6 +852,30 @@ pub fn heal_dust(pixels: Vec<u8>, width: u32, height: u32, spots: Vec<DustSpot>)
     out
 }
 
+/// Add deterministic luminance grain before the tone stage.
+fn add_grain(mut pixels: Vec<[f32; 3]>, width: usize, amount: f32) -> Vec<[f32; 3]> {
+    if amount <= 0.0 || width == 0 {
+        return pixels;
+    }
+    let scale = (amount / 100.0).clamp(0.0, 1.0) * 0.08;
+    for (index, pixel) in pixels.iter_mut().enumerate() {
+        let noise = grain_at(index % width, index / width) * scale;
+        for value in pixel.iter_mut() {
+            *value = (*value + noise).clamp(0.0, 1.0);
+        }
+    }
+    pixels
+}
+
+fn grain_at(x: usize, y: usize) -> f32 {
+    let mut bits = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    bits ^= bits >> 33;
+    bits = bits.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    bits ^= bits >> 33;
+    (bits % 10_000) as f32 / 10_000.0 - 0.5
+}
+
 fn sample(pixels: &[u8], width: usize, x: usize, y: usize) -> [u8; 3] {
     let index = (y * width + x) * 4;
     [pixels[index], pixels[index + 1], pixels[index + 2]]
@@ -853,6 +894,7 @@ fn quantize8(value: f32) -> u8 {
 
 /// Inverts and develops an encoded image into a 16-bit TIFF with a profile.
 #[uniffi::export]
+#[allow(clippy::too_many_arguments)]
 pub fn develop_tiff(
     scan: Vec<u8>,
     exposure: f32,
@@ -861,6 +903,7 @@ pub fn develop_tiff(
     monochrome: bool,
     profile: ProfileChoice,
     invert: bool,
+    grain: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -894,5 +937,6 @@ pub fn develop_tiff(
     } else {
         decoded.pixels.clone()
     };
+    let converted = add_grain(converted, decoded.width as usize, grain);
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }
