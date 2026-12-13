@@ -8,6 +8,7 @@ public struct LibraryView: View {
     @State private var items: [ScanRecord] = []
     @State private var isImporting = false
     @State private var message: String?
+    @State private var opened: ScanRecord?
 
     public init() {}
 
@@ -25,8 +26,12 @@ public struct LibraryView: View {
                 } else {
                     List {
                         ForEach(items) { item in
-                            Label(item.name, systemImage: "photo")
-                                .accessibilityHint(Self.imported(item.importedAt))
+                            Button {
+                                opened = item
+                            } label: {
+                                Label(item.name, systemImage: "photo")
+                                    .accessibilityHint(Self.imported(item.importedAt))
+                            }
                         }
                         .onDelete(perform: delete)
                     }
@@ -58,6 +63,9 @@ public struct LibraryView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(message ?? "")
+            }
+            .fullScreenCover(item: $opened) { item in
+                ScanDevelopView(item: item)
             }
             .task { load() }
         }

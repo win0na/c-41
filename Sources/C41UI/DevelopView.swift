@@ -30,13 +30,25 @@ struct DevelopSettings: Equatable {
 }
 
 public struct DevelopView: View {
+    @Environment(\.dismiss) private var dismiss
+    private let scan: Data
+    private let caption: String
+    private let showsDone: Bool
     @State private var settings = DevelopSettings()
     @State private var frame = 0
     @State private var tool: DevelopTool = .tone
     @State private var image: CGImage?
     @State private var exported = false
 
-    public init() {}
+    public init(
+        scan: Data? = nil,
+        caption: String = "Sample scan",
+        showsDone: Bool = false
+    ) {
+        self.scan = scan ?? SampleScan.data
+        self.caption = caption
+        self.showsDone = showsDone
+    }
 
     public var body: some View {
         NavigationStack {
@@ -56,6 +68,11 @@ public struct DevelopView: View {
             .navigationTitle("Develop")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if showsDone {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Export TIFF") {
                         export()
@@ -66,7 +83,7 @@ public struct DevelopView: View {
                 let values = settings
                 let preview = await Task.detached(priority: .userInitiated) {
                     try? EngineDevelop.preview(
-                        scan: SampleScan.data,
+                        scan: scan,
                         exposure: values.exposure,
                         contrast: values.contrast,
                         saturation: values.saturation,
@@ -92,7 +109,7 @@ public struct DevelopView: View {
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                Text("Sample scan")
+                Text(caption)
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.9))
                     .padding(10)
@@ -197,7 +214,7 @@ public struct DevelopView: View {
         Task {
             let data = await Task.detached(priority: .userInitiated) {
                 try? EngineDevelop.tiff(
-                    scan: SampleScan.data,
+                    scan: scan,
                     exposure: values.exposure,
                     contrast: values.contrast,
                     saturation: values.saturation,
