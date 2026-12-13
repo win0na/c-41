@@ -38,6 +38,10 @@ final class ShellUITests: XCTestCase {
             proof.waitForExistence(timeout: 5),
             "the proof picker did not appear"
         )
+        XCTAssertTrue(
+            app.sliders["Shadow tone"].waitForExistence(timeout: 5),
+            "the colour inspector lost the shadow tone control"
+        )
         capture(app, named: "02-develop")
         app.buttons["Detail"].firstMatch.tap()
         XCTAssertTrue(

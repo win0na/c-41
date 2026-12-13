@@ -48,6 +48,8 @@ struct DevelopSettings: Equatable {
     var rotation = 0
     var flip = false
     var straighten = 0.0
+    var shadowTint = 0.0
+    var highlightTint = 0.0
 }
 
 public struct DevelopView: View {
@@ -149,7 +151,9 @@ public struct DevelopView: View {
                         cropBottom: values.cropBottom,
                         rotation: UInt32(values.rotation),
                         flip: values.flip,
-                        straighten: values.straighten
+                        straighten: values.straighten,
+                        shadowTint: values.shadowTint,
+                        highlightTint: values.highlightTint
                     )
                 }.value
                 self.preview = preview
@@ -257,6 +261,8 @@ public struct DevelopView: View {
                     Text("Colour")
                         .font(.headline)
                     slider("Saturation", value: $settings.saturation, range: -100...100)
+                    slider("Shadow tone", value: $settings.shadowTint, range: -100...100)
+                    slider("Highlight tone", value: $settings.highlightTint, range: -100...100)
                     Toggle("Monochrome", isOn: $settings.monochrome)
                     if settings.monochrome {
                         slider("Red mix", value: $settings.mixRed, range: 0...100)
@@ -412,7 +418,9 @@ public struct DevelopView: View {
                     cropBottom: values.cropBottom,
                     rotation: UInt32(values.rotation),
                     flip: values.flip,
-                    straighten: values.straighten
+                    straighten: values.straighten,
+                    shadowTint: values.shadowTint,
+                    highlightTint: values.highlightTint
                 )
             }.value
             guard let data else { return }

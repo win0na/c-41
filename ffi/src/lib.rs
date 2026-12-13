@@ -431,6 +431,8 @@ mod tests {
             0,
             false,
             0.0,
+            0.0,
+            0.0,
         )
         .unwrap();
         let sharp = develop_tiff(
@@ -457,6 +459,8 @@ mod tests {
             0.0,
             0,
             false,
+            0.0,
+            0.0,
             0.0,
         )
         .unwrap();
@@ -485,6 +489,16 @@ mod tests {
         assert_eq!(apply_mixer(vec![p], 100.0, 0.0), vec![[1.0, 1.0, 1.0]]);
         assert_eq!(apply_mixer(vec![p], 0.0, 100.0), vec![[0.0, 0.0, 0.0]]);
         assert_eq!(apply_mixer(vec![p], 0.0, 0.0), vec![p]);
+    }
+
+    #[test]
+    fn split_toning_warms_shadows_and_cools_highlights() {
+        let dark = add_split_toning(vec![[0.1f32; 3]], 100.0, 0.0)[0];
+        assert!(dark[0] > dark[2] + 1e-3, "{dark:?}");
+        let bright = add_split_toning(vec![[0.9f32; 3]], 0.0, 100.0)[0];
+        assert!(bright[2] > bright[0] + 1e-3, "{bright:?}");
+        let flat = vec![[0.4f32, 0.5, 0.6]];
+        assert_eq!(add_split_toning(flat.clone(), 0.0, 0.0), flat);
     }
 
     #[test]
@@ -628,6 +642,8 @@ mod tests {
             0,
             false,
             0.0,
+            0.0,
+            0.0,
         )
         .unwrap();
         let inverted = develop_preview(
@@ -653,6 +669,8 @@ mod tests {
             0.0,
             0,
             false,
+            0.0,
+            0.0,
             0.0,
         )
         .unwrap();
@@ -947,6 +965,8 @@ pub fn develop_preview(
     rotation: u32,
     flip: bool,
     straighten: f32,
+    shadow_tint: f32,
+    highlight_tint: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1007,6 +1027,7 @@ pub fn develop_preview(
         noise,
     );
     let converted = add_curve(converted, curve);
+    let converted = add_split_toning(converted, shadow_tint, highlight_tint);
     let converted = apply_mixer(converted, mix_red, mix_green);
     let converted = apply_proof(converted, proof);
     let (converted, width, height) = crop_pixels(
@@ -1370,6 +1391,37 @@ fn add_curve(pixels: Vec<[f32; 3]>, amount: f32) -> Vec<[f32; 3]> {
         .collect()
 }
 
+/// Split toning: warm the shadows and cool the highlights.
+///
+/// Each tint scales with distance from mid grey, so midtones stay put and the
+/// two ends of the range move apart.
+fn add_split_toning(pixels: Vec<[f32; 3]>, shadow: f32, highlight: f32) -> Vec<[f32; 3]> {
+    let s = (shadow / 100.0).clamp(-1.0, 1.0);
+    let h = (highlight / 100.0).clamp(-1.0, 1.0);
+    if s == 0.0 && h == 0.0 {
+        return pixels;
+    }
+    pixels
+        .into_iter()
+        .map(|p| {
+            let luma = 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+            let ws = (1.0 - luma).powi(2);
+            let wh = luma * luma;
+            let mut out = p;
+            out[0] += 0.20 * s * ws;
+            out[1] += 0.05 * s * ws;
+            out[2] -= 0.20 * s * ws;
+            out[2] += 0.20 * h * wh;
+            out[1] += 0.05 * h * wh;
+            out[0] -= 0.20 * h * wh;
+            for value in &mut out {
+                *value = value.clamp(0.0, 1.0);
+            }
+            out
+        })
+        .collect()
+}
+
 /// Mix the channels into one luminance plane, weighted by red and green.
 fn apply_mixer(pixels: Vec<[f32; 3]>, red: f32, green: f32) -> Vec<[f32; 3]> {
     if red <= 0.0 && green <= 0.0 {
@@ -1652,6 +1704,8 @@ pub fn develop_tiff(
     rotation: u32,
     flip: bool,
     straighten: f32,
+    shadow_tint: f32,
+    highlight_tint: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1712,6 +1766,7 @@ pub fn develop_tiff(
         noise,
     );
     let converted = add_curve(converted, curve);
+    let converted = add_split_toning(converted, shadow_tint, highlight_tint);
     let converted = apply_mixer(converted, mix_red, mix_green);
     let converted = add_sharpen(
         converted,
