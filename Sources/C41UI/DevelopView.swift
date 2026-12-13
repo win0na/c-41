@@ -69,6 +69,7 @@ public struct DevelopView: View {
     @State private var dust: [EngineDustSpot] = []
     @State private var dustThreshold = 0.08
     @State private var exported: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var undoStack: [DevelopSettings] = []
     @State private var redoStack: [DevelopSettings] = []
     @State private var editStart: DevelopSettings?
@@ -89,6 +90,88 @@ public struct DevelopView: View {
 
     public var body: some View {
         NavigationStack {
+            layout
+                .background(Theme.canvas)
+                .navigationTitle("Develop")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if showsDone {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { dismiss() }
+                        }
+                    }
+                    ToolbarItemGroup(placement: .secondaryAction) {
+                        Button("Undo", systemImage: "arrow.uturn.backward") {
+                            undo()
+                        }
+                        .keyboardShortcut("z", modifiers: .command)
+                        .disabled(undoStack.isEmpty)
+                        Button("Redo", systemImage: "arrow.uturn.forward") {
+                            redo()
+                        }
+                        .keyboardShortcut("z", modifiers: [.command, .shift])
+                        .disabled(redoStack.isEmpty)
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu("Export", systemImage: "square.and.arrow.up") {
+                            Button("16-bit TIFF") { export(as: .tiff) }
+                            Button("sRGB JPEG") { export(as: .jpeg) }
+                        }
+                        .keyboardShortcut("e", modifiers: .command)
+                    }
+                }
+                .task(id: settings) {
+                    let values = settings
+                    let preview = await Task.detached(priority: .userInitiated) {
+                        try? EngineDevelop.preview(
+                            scan: scan,
+                            exposure: values.exposure,
+                            contrast: values.contrast,
+                            saturation: values.saturation,
+                            monochrome: values.monochrome,
+                            invert: values.inversion,
+                            grain: values.grain,
+                            vignette: values.vignette,
+                            sharpen: values.sharpen,
+                            mask: values.sharpenMask,
+                            halation: values.halation,
+                            noise: values.noise,
+                            curve: values.curve,
+                            proof: values.proof,
+                            mixRed: values.mixRed,
+                            mixGreen: values.mixGreen,
+                            cropLeft: values.cropLeft,
+                            cropTop: values.cropTop,
+                            cropRight: values.cropRight,
+                            cropBottom: values.cropBottom,
+                            rotation: UInt32(values.rotation),
+                            flip: values.flip,
+                            straighten: values.straighten,
+                            shadowTint: values.shadowTint,
+                            highlightTint: values.highlightTint
+                        )
+                    }.value
+                    self.preview = preview
+                    image = preview?.makeImage()
+                    dust = []
+                }
+        }
+    }
+
+    @ViewBuilder
+    private var layout: some View {
+        if sizeClass == .compact {
+            VStack(spacing: 0) {
+                canvas
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Divider()
+                filmstrip
+                    .frame(height: 72)
+                Divider()
+                inspector
+                    .frame(height: 250)
+            }
+        } else {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     canvas
@@ -100,70 +183,6 @@ public struct DevelopView: View {
                 Divider()
                 inspector
                     .frame(width: 300)
-            }
-            .background(Theme.canvas)
-            .navigationTitle("Develop")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if showsDone {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
-                ToolbarItemGroup(placement: .secondaryAction) {
-                    Button("Undo", systemImage: "arrow.uturn.backward") {
-                        undo()
-                    }
-                    .keyboardShortcut("z", modifiers: .command)
-                    .disabled(undoStack.isEmpty)
-                    Button("Redo", systemImage: "arrow.uturn.forward") {
-                        redo()
-                    }
-                    .keyboardShortcut("z", modifiers: [.command, .shift])
-                    .disabled(redoStack.isEmpty)
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu("Export", systemImage: "square.and.arrow.up") {
-                        Button("16-bit TIFF") { export(as: .tiff) }
-                        Button("sRGB JPEG") { export(as: .jpeg) }
-                    }
-                    .keyboardShortcut("e", modifiers: .command)
-                }
-            }
-            .task(id: settings) {
-                let values = settings
-                let preview = await Task.detached(priority: .userInitiated) {
-                    try? EngineDevelop.preview(
-                        scan: scan,
-                        exposure: values.exposure,
-                        contrast: values.contrast,
-                        saturation: values.saturation,
-                        monochrome: values.monochrome,
-                        invert: values.inversion,
-                        grain: values.grain,
-                        vignette: values.vignette,
-                        sharpen: values.sharpen,
-                        mask: values.sharpenMask,
-                        halation: values.halation,
-                        noise: values.noise,
-                        curve: values.curve,
-                        proof: values.proof,
-                        mixRed: values.mixRed,
-                        mixGreen: values.mixGreen,
-                        cropLeft: values.cropLeft,
-                        cropTop: values.cropTop,
-                        cropRight: values.cropRight,
-                        cropBottom: values.cropBottom,
-                        rotation: UInt32(values.rotation),
-                        flip: values.flip,
-                        straighten: values.straighten,
-                        shadowTint: values.shadowTint,
-                        highlightTint: values.highlightTint
-                    )
-                }.value
-                self.preview = preview
-                image = preview?.makeImage()
-                dust = []
             }
         }
     }
