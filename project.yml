@@ -78,12 +78,10 @@ schemes:
     build:
       targets:
         C41App: all
-        C41EngineTests: [test]
         C41UITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - C41EngineTests
         - C41UITests

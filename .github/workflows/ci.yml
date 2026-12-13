@@ -132,16 +132,20 @@ jobs:
         if: needs.changes.outputs.simulator == 'true'
         run: |
           set -o pipefail
+          nohup /usr/bin/time -p xcrun simctl bootstatus "$SIM_UDID" -b \
+            > boot.log 2>&1 &
           /usr/bin/time -p xcodebuild build-for-testing \
             -scheme c41 \
             -destination "id=$SIM_UDID" \
             -derivedDataPath "$PWD/build" \
+            -resultBundlePath "$PWD/Build.xcresult" \
             -parallel-testing-enabled NO \
-            ONLY_ACTIVE_ARCH=YES \
-            ARCHS=arm64 \
-            SWIFT_ENABLE_EXPLICIT_MODULES=NO \
             ENABLE_MODULE_VERIFIER=NO \
+            -showBuildTimingSummary \
             | tee xcodebuild.log
+          wait
+          xcrun xcresulttool get log --type build \
+            --path "$PWD/Build.xcresult" > build-timings.log 2>&1 || true
       - name: Wait for the iPad
         if: needs.changes.outputs.simulator == 'true'
         run: |
@@ -179,6 +183,7 @@ jobs:
           path: |
             screenshots
             xcodebuild.log
+            build-timings.log
             boot.log
           compression-level: 0
           retention-days: 14
