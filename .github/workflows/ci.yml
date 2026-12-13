@@ -136,10 +136,12 @@ jobs:
             > boot.log 2>&1 &
           /usr/bin/time -p xcodebuild build-for-testing \
             -scheme c41 \
-            -destination "id=$SIM_UDID" \
-            -derivedDataPath "$PWD/build" \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
             -parallel-testing-enabled NO \
             ENABLE_MODULE_VERIFIER=NO \
+            ONLY_ACTIVE_ARCH=YES \
+            ARCHS=arm64 \
             -showBuildTimingSummary \
             | tee xcodebuild.log
           wait
@@ -152,13 +154,13 @@ jobs:
         if: needs.changes.outputs.simulator == 'true'
         run: |
           set -o pipefail
-          XCTESTRUN=$(find build/Build/Products -maxdepth 1 -name '*.xctestrun' -print -quit)
+          XCTESTRUN=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 1 -name '*.xctestrun' -print -quit)
           echo "using $XCTESTRUN"
           /usr/bin/time -p xcodebuild test-without-building \
             -xctestrun "$XCTESTRUN" \
             -destination "id=$SIM_UDID" \
             -only-testing:C41UITests \
-            -resultBundlePath "$PWD/TestResults.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             -parallel-testing-enabled NO \
             -collect-test-diagnostics never \
             -enableCodeCoverage NO \
@@ -168,10 +170,10 @@ jobs:
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
-          test -d TestResults.xcresult || exit 0
+          test -d "$RUNNER_TEMP/TestResults.xcresult" || exit 0
           mkdir -p screenshots
           xcrun xcresulttool export attachments \
-            --path TestResults.xcresult \
+            --path "$RUNNER_TEMP/TestResults.xcresult" \
             --output-path screenshots || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && needs.changes.outputs.simulator == 'true'
@@ -188,7 +190,7 @@ jobs:
         if: failure() && needs.changes.outputs.simulator == 'true'
         with:
           name: simulator-xcresult
-          path: TestResults.xcresult
+          path: /Users/runner/work/_temp/TestResults.xcresult
           compression-level: 1
           retention-days: 7
 
