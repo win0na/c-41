@@ -1,4 +1,4 @@
-name: CI
+name: ci
 
 on:
   push:
@@ -156,6 +156,9 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
             | tee -a xcodebuild.log
+      - name: Stop the iPad
+        if: always() && needs.changes.outputs.simulator == 'true'
+        run: xcrun simctl shutdown all || true
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
