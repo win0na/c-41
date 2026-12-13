@@ -404,6 +404,54 @@ mod tests {
     }
 
     #[test]
+    fn output_sharpening_changes_the_export() {
+        let scan = include_bytes!("../tests/fixtures/ramp.png").to_vec();
+        let plain = develop_tiff(
+            scan.clone(),
+            0.0,
+            0.0,
+            0.0,
+            false,
+            ProfileChoice::Srgb,
+            false,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        )
+        .unwrap();
+        let sharp = develop_tiff(
+            scan,
+            0.0,
+            0.0,
+            0.0,
+            false,
+            ProfileChoice::Srgb,
+            false,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            100.0,
+        )
+        .unwrap();
+        let a = decode_rgb(&plain).unwrap().pixels;
+        let b = decode_rgb(&sharp).unwrap().pixels;
+        assert!(a.iter().zip(&b).any(|(x, y)| x != y));
+    }
+
+    #[test]
     fn a_curve_deepens_the_s_curve() {
         let dark = vec![[0.25f32; 3]];
         let bright = vec![[0.75f32; 3]];
@@ -1357,6 +1405,7 @@ pub fn develop_tiff(
     curve: f32,
     mix_red: f32,
     mix_green: f32,
+    output_sharpen: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1418,5 +1467,12 @@ pub fn develop_tiff(
     );
     let converted = add_curve(converted, curve);
     let converted = apply_mixer(converted, mix_red, mix_green);
+    let converted = add_sharpen(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        output_sharpen,
+        0.0,
+    );
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }

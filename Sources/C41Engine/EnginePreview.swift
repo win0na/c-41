@@ -160,7 +160,8 @@ public enum EngineDevelop {
         noise: Double,
         curve: Double,
         mixRed: Double,
-        mixGreen: Double
+        mixGreen: Double,
+        outputSharpen: Double
     ) throws -> Data {
         try developTiff(
             scan: scan,
@@ -178,7 +179,8 @@ public enum EngineDevelop {
             noise: Float(noise),
             curve: Float(curve),
             mixRed: Float(mixRed),
-            mixGreen: Float(mixGreen)
+            mixGreen: Float(mixGreen),
+            outputSharpen: Float(outputSharpen)
         )
     }
 }

@@ -277,6 +277,7 @@ public struct DevelopView: View {
                     slider("Grain", value: $settings.grain, range: 0...100)
                     slider("Halation", value: $settings.halation, range: 0...100)
                     slider("Noise", value: $settings.noise, range: 0...100)
+                    slider("Output sharpen", value: $settings.outputSharpen, range: 0...100)
                     Text("Dust")
                         .font(.headline)
                     HStack {
@@ -375,7 +376,8 @@ public struct DevelopView: View {
                     noise: values.noise,
                     curve: values.curve,
                     mixRed: values.mixRed,
-                    mixGreen: values.mixGreen
+                    mixGreen: values.mixGreen,
+                    outputSharpen: values.outputSharpen
                 )
             }.value
             guard let data else { return }

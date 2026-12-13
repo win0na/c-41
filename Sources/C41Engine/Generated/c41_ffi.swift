@@ -1044,7 +1044,7 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
 /**
  * Inverts and develops an encoded image into a 16-bit TIFF with a profile.
  */
-public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float)throws  -> Data  {
+public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_tiff(
@@ -1063,7 +1063,8 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
         FfiConverterFloat.lower(noise),
         FfiConverterFloat.lower(curve),
         FfiConverterFloat.lower(mixRed),
-        FfiConverterFloat.lower(mixGreen),uniffiCallStatus
+        FfiConverterFloat.lower(mixGreen),
+        FfiConverterFloat.lower(outputSharpen),uniffiCallStatus
     )
 })
 }
@@ -1103,7 +1104,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_c41_ffi_checksum_func_develop_preview() != 28096) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 39619) {
+    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 39063) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_c41_ffi_checksum_func_heal_dust() != 32691) {
