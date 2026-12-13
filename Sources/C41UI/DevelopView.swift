@@ -35,6 +35,7 @@ struct DevelopSettings: Equatable {
     var sharpenMask = 0.0
     var halation = 0.0
     var noise = 0.0
+    var curve = 0.0
 }
 
 public struct DevelopView: View {
@@ -112,7 +113,8 @@ public struct DevelopView: View {
                         sharpen: values.sharpen,
                         mask: values.sharpenMask,
                         halation: values.halation,
-                        noise: values.noise
+                        noise: values.noise,
+                        curve: values.curve
                     )
                 }.value
                 self.preview = preview
@@ -214,6 +216,7 @@ public struct DevelopView: View {
                         .font(.headline)
                     slider("Exposure", value: $settings.exposure, range: -5...5)
                     slider("Contrast", value: $settings.contrast, range: -100...100)
+                    slider("Curve", value: $settings.curve, range: -100...100)
                     slider("Vignette", value: $settings.vignette, range: 0...100)
                 case .colour:
                     Text("Colour")
@@ -320,7 +323,8 @@ public struct DevelopView: View {
                     sharpen: values.sharpen,
                     mask: values.sharpenMask,
                     halation: values.halation,
-                    noise: values.noise
+                    noise: values.noise,
+                    curve: values.curve
                 )
             }.value
             guard let data else { return }

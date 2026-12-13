@@ -404,6 +404,20 @@ mod tests {
     }
 
     #[test]
+    fn a_curve_deepens_the_s_curve() {
+        let dark = vec![[0.25f32; 3]];
+        let bright = vec![[0.75f32; 3]];
+        let mid = vec![[0.5f32; 3]];
+        let d = add_curve(dark.clone(), 100.0)[0][0];
+        let b = add_curve(bright.clone(), 100.0)[0][0];
+        let m = add_curve(mid.clone(), 100.0)[0][0];
+        assert!(d < 0.25, "{d}");
+        assert!(b > 0.75, "{b}");
+        assert!((m - 0.5).abs() < 1e-6, "{m}");
+        assert_eq!(add_curve(dark.clone(), 0.0), dark);
+    }
+
+    #[test]
     fn noise_reduction_smooths_chroma() {
         let (width, height) = (8usize, 8usize);
         let mut pixels = vec![[0.5f32; 3]; width * height];
@@ -509,10 +523,11 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0.0,
         )
         .unwrap();
         let inverted = develop_preview(
-            scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         )
         .unwrap();
         let light = &positive.rgba[0..4];
@@ -729,6 +744,7 @@ pub fn develop_preview(
     sharpen_mask: f32,
     halation: f32,
     noise: f32,
+    curve: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -788,6 +804,7 @@ pub fn develop_preview(
         decoded.height as usize,
         noise,
     );
+    let converted = add_curve(converted, curve);
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -1109,6 +1126,35 @@ fn box_blur(source: &[f32], width: usize, height: usize, radius: usize) -> Vec<f
     out
 }
 
+/// Bend luminance around the mid point: positive deepens the S, negative flattens it.
+fn add_curve(pixels: Vec<[f32; 3]>, amount: f32) -> Vec<[f32; 3]> {
+    if amount == 0.0 {
+        return pixels;
+    }
+    let t = (amount / 100.0).clamp(-1.0, 1.0);
+    pixels
+        .into_iter()
+        .map(|pixel| {
+            let luma = 0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2];
+            if luma <= 1e-6 {
+                return pixel;
+            }
+            let curved = if t > 0.0 {
+                let s = luma * luma * (3.0 - 2.0 * luma);
+                luma + (s - luma) * t
+            } else {
+                0.5 + (luma - 0.5) * (1.0 + t)
+            };
+            let ratio = curved / luma;
+            [
+                (pixel[0] * ratio).clamp(0.0, 1.0),
+                (pixel[1] * ratio).clamp(0.0, 1.0),
+                (pixel[2] * ratio).clamp(0.0, 1.0),
+            ]
+        })
+        .collect()
+}
+
 /// Smooth chroma noise while keeping most of the luminance detail.
 fn add_noise_reduction(
     mut pixels: Vec<[f32; 3]>,
@@ -1196,6 +1242,7 @@ pub fn develop_tiff(
     sharpen_mask: f32,
     halation: f32,
     noise: f32,
+    curve: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1255,5 +1302,6 @@ pub fn develop_tiff(
         decoded.height as usize,
         noise,
     );
+    let converted = add_curve(converted, curve);
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }
