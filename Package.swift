@@ -11,7 +11,7 @@ let package = Package(
         .library(name: "C41App", targets: ["C41App"]),
     ],
     targets: [
-        .target(name: "C41Engine"),
+        .target(name: "C41Engine", exclude: ["Generated"]),
         .target(name: "C41UI", dependencies: ["C41Engine"]),
         .target(name: "C41App", dependencies: ["C41UI", "C41Engine"]),
         .testTarget(name: "C41EngineTests", dependencies: ["C41Engine"]),

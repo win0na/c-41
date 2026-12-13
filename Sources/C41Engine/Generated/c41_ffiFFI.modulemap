@@ -1,0 +1,7 @@
+module c41_ffiFFI {
+    header "c41_ffiFFI.h"
+    export *
+    use "Darwin"
+    use "_Builtin_stdbool"
+    use "_Builtin_stdint"
+}

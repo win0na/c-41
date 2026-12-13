@@ -1,4 +1,5 @@
 #if canImport(SwiftUI)
+import C41Engine
 import SwiftUI
 
 enum DevelopTool: String, CaseIterable, Identifiable {
@@ -21,7 +22,7 @@ enum DevelopTool: String, CaseIterable, Identifiable {
     }
 }
 
-struct DevelopSettings {
+struct DevelopSettings: Equatable {
     var inversion = true
     var exposure = 0.0
     var contrast = 0.0
@@ -32,6 +33,7 @@ public struct DevelopView: View {
     @State private var settings = DevelopSettings()
     @State private var frame = 0
     @State private var tool: DevelopTool = .tone
+    @State private var image: CGImage?
 
     public init() {}
 
@@ -52,32 +54,42 @@ public struct DevelopView: View {
             .background(Theme.canvas)
             .navigationTitle("Develop")
             .navigationBarTitleDisplayMode(.inline)
+            .task(id: settings) {
+                let values = settings
+                let preview = await Task.detached(priority: .userInitiated) {
+                    try? EngineDevelop.preview(
+                        scan: SampleScan.data,
+                        exposure: values.exposure,
+                        contrast: values.contrast,
+                        saturation: values.saturation,
+                        monochrome: false
+                    )
+                }.value
+                image = preview?.makeImage()
+            }
         }
     }
 
     private var canvas: some View {
         ZStack {
             Theme.canvas
-            RoundedRectangle(cornerRadius: 6)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(white: 0.14),
-                            Color(white: 0.38),
-                            Color(white: 0.66),
-                            Color(white: 0.92),
-                        ],
-                        startPoint: .bottomTrailing,
-                        endPoint: .topLeading
-                    )
-                )
-                .overlay(alignment: .bottomLeading) {
-                    Text("Sample scan")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.9))
-                        .padding(10)
+            Group {
+                if let image {
+                    Image(decorative: image, scale: 1)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color(white: 0.2))
                 }
-                .padding(24)
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text("Sample scan")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.9))
+                    .padding(10)
+            }
+            .padding(24)
         }
         .overlay(alignment: .top) {
             toolStrip.padding(.top, 14)

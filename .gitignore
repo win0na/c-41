@@ -14,3 +14,4 @@ xtool/
 *.xcresult
 /build/
 /parity/target/
+/RustLib/

@@ -21,6 +21,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.c41.engine
         GENERATE_INFOPLIST_FILE: YES
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/C41Engine/Generated
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/RustLib
+        OTHER_LDFLAGS: -lc41_ffi
   C41UI:
     type: framework
     platform: iOS

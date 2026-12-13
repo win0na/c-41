@@ -96,12 +96,21 @@ jobs:
         run: echo 'docs-only change; no simulator run'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: needs.changes.outputs.simulator == 'true'
+        with:
+          submodules: recursive
       - name: Select Xcode 27.2
         if: needs.changes.outputs.simulator == 'true'
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version | tee "$RUNNER_TEMP/xcode.txt"
           grep -q '^Xcode 27.2$' "$RUNNER_TEMP/xcode.txt"
+      - name: Build the engine library
+        if: needs.changes.outputs.simulator == 'true'
+        run: |
+          rustup target add aarch64-apple-ios-sim
+          cargo build --locked --release -p c41-ffi --target aarch64-apple-ios-sim
+          mkdir -p RustLib
+          cp target/aarch64-apple-ios-sim/release/libc41_ffi.a RustLib/
       - name: Install XcodeGen 2.49.1
         if: needs.changes.outputs.simulator == 'true'
         run: |
