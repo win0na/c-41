@@ -404,6 +404,30 @@ mod tests {
     }
 
     #[test]
+    fn noise_reduction_smooths_chroma() {
+        let (width, height) = (8usize, 8usize);
+        let mut pixels = vec![[0.5f32; 3]; width * height];
+        for y in 0..height {
+            for x in 0..width {
+                pixels[y * width + x] = if (x + y) % 2 == 0 {
+                    [0.6, 0.4, 0.4]
+                } else {
+                    [0.4, 0.6, 0.6]
+                };
+            }
+        }
+        let index = 3 * width + 3;
+        let before = pixels[index][0] - pixels[index][1];
+        let smoothed = add_noise_reduction(pixels.clone(), width, height, 100.0);
+        let after = smoothed[index][0] - smoothed[index][1];
+        assert!(after.abs() < before.abs(), "{before} -> {after}");
+        assert_eq!(
+            add_noise_reduction(pixels.clone(), width, height, 0.0),
+            pixels
+        );
+    }
+
+    #[test]
     fn halation_bleeds_bright_highlights() {
         let (width, height) = (16usize, 16usize);
         let mut pixels = vec![[0.0f32; 3]; width * height];
@@ -484,10 +508,13 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0.0,
         )
         .unwrap();
-        let inverted =
-            develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0).unwrap();
+        let inverted = develop_preview(
+            scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        )
+        .unwrap();
         let light = &positive.rgba[0..4];
         let dark = &inverted.rgba[0..4];
         assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
@@ -701,6 +728,7 @@ pub fn develop_preview(
     sharpen: f32,
     sharpen_mask: f32,
     halation: f32,
+    noise: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -753,6 +781,12 @@ pub fn develop_preview(
         decoded.width as usize,
         decoded.height as usize,
         halation,
+    );
+    let converted = add_noise_reduction(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        noise,
     );
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
@@ -1075,6 +1109,51 @@ fn box_blur(source: &[f32], width: usize, height: usize, radius: usize) -> Vec<f
     out
 }
 
+/// Smooth chroma noise while keeping most of the luminance detail.
+fn add_noise_reduction(
+    mut pixels: Vec<[f32; 3]>,
+    width: usize,
+    height: usize,
+    amount: f32,
+) -> Vec<[f32; 3]> {
+    if amount <= 0.0 || width < 3 || height < 3 {
+        return pixels;
+    }
+    let strength = (amount / 100.0).clamp(0.0, 1.0);
+    let source = pixels.clone();
+    for y in 1..height - 1 {
+        for x in 1..width - 1 {
+            let mut sum = [0.0f32; 3];
+            let mut luma_sum = 0.0;
+            for dy in 0..3 {
+                for dx in 0..3 {
+                    if dx == 1 && dy == 1 {
+                        continue;
+                    }
+                    let p = source[(y + dy - 1) * width + (x + dx - 1)];
+                    for c in 0..3 {
+                        sum[c] += p[c];
+                    }
+                    luma_sum += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+                }
+            }
+            let mean = [sum[0] / 8.0, sum[1] / 8.0, sum[2] / 8.0];
+            let mean_luma = luma_sum / 8.0;
+            let index = y * width + x;
+            let pixel = source[index];
+            let luma = 0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2];
+            let mixed_luma = luma + (mean_luma - luma) * strength * 0.3;
+            for c in 0..3 {
+                let chroma = pixel[c] - luma;
+                let mean_chroma = mean[c] - mean_luma;
+                let mixed = chroma + (mean_chroma - chroma) * strength;
+                pixels[index][c] = (mixed_luma + mixed).clamp(0.0, 1.0);
+            }
+        }
+    }
+    pixels
+}
+
 fn grain_at(x: usize, y: usize) -> f32 {
     let mut bits = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
@@ -1116,6 +1195,7 @@ pub fn develop_tiff(
     sharpen: f32,
     sharpen_mask: f32,
     halation: f32,
+    noise: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1168,6 +1248,12 @@ pub fn develop_tiff(
         decoded.width as usize,
         decoded.height as usize,
         halation,
+    );
+    let converted = add_noise_reduction(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        noise,
     );
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }

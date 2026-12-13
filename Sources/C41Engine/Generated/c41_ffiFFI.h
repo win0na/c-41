@@ -250,12 +250,12 @@ RustBuffer uniffi_c41_ffi_fn_func_detect_dust(RustBuffer pixels, uint32_t width,
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
-RustBuffer uniffi_c41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_c41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
-RustBuffer uniffi_c41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_c41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_HEAL_DUST

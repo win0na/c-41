@@ -935,7 +935,7 @@ public func detectDust(pixels: Data, width: UInt32, height: UInt32, threshold: F
 /**
  * Inverts and develops an encoded image into sRGB RGBA8.
  */
-public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float)throws  -> Preview  {
+public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float)throws  -> Preview  {
     return try  FfiConverterTypePreview_lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_preview(
@@ -949,14 +949,15 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
         FfiConverterFloat.lower(vignette),
         FfiConverterFloat.lower(sharpen),
         FfiConverterFloat.lower(sharpenMask),
-        FfiConverterFloat.lower(halation),uniffiCallStatus
+        FfiConverterFloat.lower(halation),
+        FfiConverterFloat.lower(noise),uniffiCallStatus
     )
 })
 }
 /**
  * Inverts and develops an encoded image into a 16-bit TIFF with a profile.
  */
-public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float)throws  -> Data  {
+public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_tiff(
@@ -971,7 +972,8 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
         FfiConverterFloat.lower(vignette),
         FfiConverterFloat.lower(sharpen),
         FfiConverterFloat.lower(sharpenMask),
-        FfiConverterFloat.lower(halation),uniffiCallStatus
+        FfiConverterFloat.lower(halation),
+        FfiConverterFloat.lower(noise),uniffiCallStatus
     )
 })
 }
@@ -1008,10 +1010,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_c41_ffi_checksum_func_detect_dust() != 18046) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_preview() != 23380) {
+    if (uniffi_c41_ffi_checksum_func_develop_preview() != 22077) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 48027) {
+    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 64238) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_c41_ffi_checksum_func_heal_dust() != 32691) {
