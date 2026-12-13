@@ -18,13 +18,29 @@ final class ShellUITests: XCTestCase {
             app.staticTexts["Exposure"].waitForExistence(timeout: 5),
             "the develop inspector did not appear"
         )
+        app.buttons["Tone"].firstMatch.tap()
+        XCTAssertTrue(
+            app.sliders["Curve"].waitForExistence(timeout: 5),
+            "the tone inspector lost the curve"
+        )
         app.buttons["Colour"].firstMatch.tap()
         XCTAssertTrue(
             app.sliders["Saturation"].waitForExistence(timeout: 5),
             "the colour inspector did not appear"
         )
         XCTAssertFalse(app.sliders["Exposure"].exists)
+        XCTAssertTrue(
+            app.switches["Monochrome"].waitForExistence(timeout: 5),
+            "the monochrome toggle did not appear"
+        )
+        XCTAssertTrue(app.staticTexts["Soft proof"].exists, "the proof picker did not appear")
         capture(app, named: "02-develop")
+        app.buttons["Detail"].firstMatch.tap()
+        XCTAssertTrue(
+            app.sliders["Noise"].waitForExistence(timeout: 5),
+            "the detail inspector lost the noise control"
+        )
+        XCTAssertTrue(app.sliders["Grain"].exists, "the grain control did not appear")
         app.buttons["Export TIFF"].firstMatch.tap()
         XCTAssertTrue(
             app.staticTexts["Exported 16-bit TIFF"].waitForExistence(timeout: 15),
