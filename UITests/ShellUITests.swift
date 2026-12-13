@@ -18,6 +18,12 @@ final class ShellUITests: XCTestCase {
             app.staticTexts["Exposure"].waitForExistence(timeout: 5),
             "the develop inspector did not appear"
         )
+        app.buttons["Colour"].firstMatch.tap()
+        XCTAssertTrue(
+            app.sliders["Saturation"].waitForExistence(timeout: 5),
+            "the colour inspector did not appear"
+        )
+        XCTAssertFalse(app.sliders["Exposure"].exists)
         capture(app, named: "02-develop")
 
         app.buttons["Print"].firstMatch.tap()

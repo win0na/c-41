@@ -1,6 +1,26 @@
 #if canImport(SwiftUI)
 import SwiftUI
 
+enum DevelopTool: String, CaseIterable, Identifiable {
+    case invert = "Invert"
+    case tone = "Tone"
+    case colour = "Colour"
+    case detail = "Detail"
+    case crop = "Crop"
+
+    var id: String { rawValue }
+
+    var systemImage: String {
+        switch self {
+        case .invert: "circle.lefthalf.filled"
+        case .tone: "slider.horizontal.3"
+        case .colour: "paintpalette"
+        case .detail: "wand.and.rays"
+        case .crop: "crop"
+        }
+    }
+}
+
 struct DevelopSettings {
     var inversion = true
     var exposure = 0.0
@@ -11,6 +31,7 @@ struct DevelopSettings {
 public struct DevelopView: View {
     @State private var settings = DevelopSettings()
     @State private var frame = 0
+    @State private var tool: DevelopTool = .tone
 
     public init() {}
 
@@ -65,25 +86,24 @@ public struct DevelopView: View {
 
     private var toolStrip: some View {
         HStack(spacing: 4) {
-            tool("Invert", systemImage: "circle.lefthalf.filled")
-            tool("Tone", systemImage: "slider.horizontal.3")
-            tool("Colour", systemImage: "droplet")
-            tool("Detail", systemImage: "wand.and.rays")
-            tool("Crop", systemImage: "crop")
+            ForEach(DevelopTool.allCases) { item in
+                Button {
+                    tool = item
+                } label: {
+                    Label(item.rawValue, systemImage: item.systemImage)
+                        .labelStyle(.iconOnly)
+                        .frame(width: 36, height: 30)
+                        .background(
+                            tool == item ? Theme.accent.opacity(0.25) : .clear,
+                            in: RoundedRectangle(cornerRadius: 6)
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.rawValue)
+            }
         }
         .padding(6)
         .background(.regularMaterial, in: Capsule())
-    }
-
-    private func tool(_ title: String, systemImage: String) -> some View {
-        Button {
-        } label: {
-            Label(title, systemImage: systemImage)
-                .labelStyle(.iconOnly)
-                .frame(width: 36, height: 30)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 
     private var filmstrip: some View {
@@ -122,19 +142,23 @@ public struct DevelopView: View {
     private var inspector: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Toggle("Invert negative", isOn: $settings.inversion)
-
-                VStack(alignment: .leading, spacing: 12) {
+                switch tool {
+                case .invert:
+                    Toggle("Invert negative", isOn: $settings.inversion)
+                case .tone:
                     Text("Tone")
                         .font(.headline)
                     slider("Exposure", value: $settings.exposure, range: -5...5)
                     slider("Contrast", value: $settings.contrast, range: -100...100)
-                }
-
-                VStack(alignment: .leading, spacing: 12) {
+                case .colour:
                     Text("Colour")
                         .font(.headline)
                     slider("Saturation", value: $settings.saturation, range: -100...100)
+                case .detail, .crop:
+                    Text(tool.rawValue)
+                        .font(.headline)
+                    Text("Controls arrive with the engine.")
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(20)
