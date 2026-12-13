@@ -31,6 +31,8 @@ struct DevelopSettings: Equatable {
     var saturation = 0.0
     var grain = 0.0
     var vignette = 0.0
+    var sharpen = 0.0
+    var sharpenMask = 0.0
 }
 
 public struct DevelopView: View {
@@ -104,7 +106,9 @@ public struct DevelopView: View {
                         monochrome: false,
                         invert: values.inversion,
                         grain: values.grain,
-                        vignette: values.vignette
+                        vignette: values.vignette,
+                        sharpen: values.sharpen,
+                        mask: values.sharpenMask
                     )
                 }.value
                 self.preview = preview
@@ -230,6 +234,8 @@ public struct DevelopView: View {
                         }
                     }
                     Divider()
+                    slider("Sharpen", value: $settings.sharpen, range: 0...100)
+                    slider("Mask", value: $settings.sharpenMask, range: 0...100)
                     slider("Grain", value: $settings.grain, range: 0...100)
                     Text("Dust")
                         .font(.headline)
@@ -304,7 +310,9 @@ public struct DevelopView: View {
                     monochrome: false,
                     invert: values.inversion,
                     grain: values.grain,
-                    vignette: values.vignette
+                    vignette: values.vignette,
+                    sharpen: values.sharpen,
+                    mask: values.sharpenMask
                 )
             }.value
             guard let data else { return }

@@ -656,6 +656,8 @@ fn export(args: &[String]) -> Result<bool, String> {
         true,
         0.0,
         0.0,
+        0.0,
+        0.0,
     )
     .map_err(|error| error.to_string())?;
     let app_path = dir.join("app-output.tiff");

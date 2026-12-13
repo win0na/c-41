@@ -404,6 +404,22 @@ mod tests {
     }
 
     #[test]
+    fn sharpening_raises_edge_contrast() {
+        let (width, height) = (8usize, 8usize);
+        let mut pixels = vec![[0.2f32; 3]; width * height];
+        for y in 0..height {
+            for x in 4..width {
+                pixels[y * width + x] = [0.8; 3];
+            }
+        }
+        let sharp = add_sharpen(pixels.clone(), width, height, 100.0, 0.0);
+        assert!(sharp[4 * width + 4][0] > 0.8, "{:?}", sharp[4 * width + 4]);
+        assert!(sharp[4 * width + 3][0] < 0.2, "{:?}", sharp[4 * width + 3]);
+        let flat = vec![[0.5f32; 3]; width * height];
+        assert_eq!(add_sharpen(flat.clone(), width, height, 100.0, 0.0), flat);
+    }
+
+    #[test]
     fn a_vignette_darkens_the_corner() {
         let (width, height) = (8usize, 8usize);
         let pixels = vec![[0.8f32, 0.8, 0.8]; width * height];
@@ -440,9 +456,21 @@ mod tests {
     #[test]
     fn a_positive_scan_is_not_inverted() {
         let scan = include_bytes!("../tests/fixtures/ramp.png").to_vec();
-        let positive =
-            develop_preview(scan.clone(), 0.0, 0.0, 0.0, false, false, 0.0, 0.0).unwrap();
-        let inverted = develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0).unwrap();
+        let positive = develop_preview(
+            scan.clone(),
+            0.0,
+            0.0,
+            0.0,
+            false,
+            false,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+        )
+        .unwrap();
+        let inverted =
+            develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0).unwrap();
         let light = &positive.rgba[0..4];
         let dark = &inverted.rgba[0..4];
         assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
@@ -653,6 +681,8 @@ pub fn develop_preview(
     invert: bool,
     grain: f32,
     vignette: f32,
+    sharpen: f32,
+    sharpen_mask: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -692,6 +722,13 @@ pub fn develop_preview(
         decoded.width as usize,
         decoded.height as usize,
         vignette,
+    );
+    let converted = add_sharpen(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        sharpen,
+        sharpen_mask,
     );
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
@@ -911,6 +948,48 @@ fn add_vignette(
     pixels
 }
 
+/// Unsharp mask in linear light, limited to edges above the mask threshold.
+fn add_sharpen(
+    mut pixels: Vec<[f32; 3]>,
+    width: usize,
+    height: usize,
+    amount: f32,
+    mask: f32,
+) -> Vec<[f32; 3]> {
+    if amount <= 0.0 || width < 3 || height < 3 {
+        return pixels;
+    }
+    let strength = (amount / 100.0).clamp(0.0, 1.0) * 1.5;
+    let threshold = (mask / 100.0).clamp(0.0, 1.0) * 0.2;
+    let luma: Vec<f32> = pixels
+        .iter()
+        .map(|p| 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2])
+        .collect();
+    for y in 1..height - 1 {
+        for x in 1..width - 1 {
+            let index = y * width + x;
+            let mut sum = 0.0;
+            for dy in 0..3 {
+                for dx in 0..3 {
+                    if dx == 1 && dy == 1 {
+                        continue;
+                    }
+                    sum += luma[(y + dy - 1) * width + (x + dx - 1)];
+                }
+            }
+            let detail = luma[index] - sum / 8.0;
+            if detail.abs() < threshold {
+                continue;
+            }
+            let delta = detail * strength;
+            for value in pixels[index].iter_mut() {
+                *value = (*value + delta).clamp(0.0, 1.0);
+            }
+        }
+    }
+    pixels
+}
+
 fn grain_at(x: usize, y: usize) -> f32 {
     let mut bits = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
@@ -949,6 +1028,8 @@ pub fn develop_tiff(
     invert: bool,
     grain: f32,
     vignette: f32,
+    sharpen: f32,
+    sharpen_mask: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -988,6 +1069,13 @@ pub fn develop_tiff(
         decoded.width as usize,
         decoded.height as usize,
         vignette,
+    );
+    let converted = add_sharpen(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        sharpen,
+        sharpen_mask,
     );
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }
