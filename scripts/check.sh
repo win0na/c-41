@@ -34,6 +34,7 @@ if ! $fast; then
     ./scripts/parity.sh cli --cli "$PWD/target/engine/debug/lightcraft-cli"
     ./scripts/parity.sh cli --cli "$PWD/target/engine/debug/lightcraft-cli" \
         --actual "$PWD/target/parity/reference-a.png"
+    ./scripts/parity.sh export --cli "$PWD/target/engine/debug/lightcraft-cli"
     ./scripts/parity.sh
     ./scripts/docs.sh
 fi

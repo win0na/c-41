@@ -8,6 +8,8 @@
 pub use lightcraft_film::measure::Measurement;
 pub use lightcraft_film::{Analysis, Encoding, Params};
 
+use lightcraft_codecs::space::{NamedSpace, Trc};
+use lightcraft_codecs::{DecodeOptions, EncodeImage, EncodeMeta, Samples, TiffCompression};
 use lightcraft_film::measure::{MeasureOptions, measure};
 use lightcraft_film::{Converter, Tables};
 
@@ -106,6 +108,80 @@ pub fn convert_scan_exact(
         .collect()
 }
 
+/// Encodes a scan as a 16-bit RGB TIFF with an embedded profile.
+///
+/// The scan is measured and converted with the same path [`convert_scan`] uses.
+/// `encoding` picks the transfer curve: sRGB for display documents, linear for
+/// scene-referred ones. The embedded profile matches that choice.
+pub fn export_tiff(
+    pixels: &[[f32; 3]],
+    width: u32,
+    height: u32,
+    analysis: &Analysis,
+    params: &Params,
+    encoding: Encoding,
+    neutral: Option<[f32; 3]>,
+) -> Result<Vec<u8>, String> {
+    let converted = convert_scan(pixels, analysis, params, encoding, neutral);
+    export_samples(&converted, width, height, encoding)
+}
+
+/// Encodes already converted samples as a 16-bit RGB TIFF with a profile.
+pub fn export_samples(
+    pixels: &[[f32; 3]],
+    width: u32,
+    height: u32,
+    encoding: Encoding,
+) -> Result<Vec<u8>, String> {
+    if pixels.len() != width as usize * height as usize {
+        return Err(format!("{} samples for {width}x{height}", pixels.len()));
+    }
+    let samples: Vec<u16> = pixels
+        .iter()
+        .flat_map(|pixel| pixel.iter().map(|value| quantize(*value)))
+        .collect();
+    let profile = match encoding {
+        Encoding::Srgb => lightcraft_codecs::icc::write_named(NamedSpace::Srgb),
+        Encoding::Linear => {
+            lightcraft_codecs::icc::write_matrix_trc(&NamedSpace::Srgb.rgb_space(), &Trc::Linear)
+        }
+    };
+    let image = EncodeImage::new(width, height, 3, Samples::U16(&samples));
+    let meta = EncodeMeta {
+        icc: Some(&profile),
+        ..EncodeMeta::default()
+    };
+    lightcraft_codecs::encode_tiff(&image, TiffCompression::Deflate, &meta)
+        .map_err(|error| error.to_string())
+}
+
+/// An image decoded to linear RGB.
+pub struct DecodedScan {
+    pub width: u32,
+    pub height: u32,
+    pub bit_depth: u8,
+    pub pixels: Vec<[f32; 3]>,
+}
+
+/// Decodes an image to linear RGB with its stored bit depth.
+pub fn decode_rgb(bytes: &[u8]) -> Result<DecodedScan, String> {
+    let decoded = lightcraft_codecs::decode(bytes, DecodeOptions::default())
+        .map_err(|error| error.to_string())?;
+    Ok(DecodedScan {
+        width: decoded.image.width as u32,
+        height: decoded.image.height as u32,
+        bit_depth: decoded.bit_depth,
+        pixels: decoded.image.data,
+    })
+}
+
+fn quantize(value: f32) -> u16 {
+    if !value.is_finite() {
+        return 0;
+    }
+    (value.clamp(0.0, 1.0) * 65535.0).round() as u16
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +220,24 @@ mod tests {
                 .flatten()
                 .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
         );
+    }
+
+    #[test]
+    fn exports_a_16_bit_tiff_with_a_profile() {
+        let (pixels, w, h) = scan();
+        let m = measure_scan(&pixels, w, h, &ScanSettings::default()).unwrap();
+        let a = analysis(&m, None).unwrap();
+        let converted = convert_scan(&pixels, &a, &Params::default(), Encoding::Linear, None);
+        let tiff = export_samples(&converted, w, h, Encoding::Linear).unwrap();
+        let decoded = decode_rgb(&tiff).unwrap();
+        assert_eq!((decoded.width, decoded.height), (w, h));
+        assert_eq!(decoded.bit_depth, 16);
+        let worst = converted
+            .iter()
+            .zip(&decoded.pixels)
+            .flat_map(|(e, d)| e.iter().zip(d).map(|(a, b)| (a - b).abs()))
+            .fold(0.0f32, f32::max);
+        assert!(worst < 1e-3, "the TIFF drifted by {worst}");
     }
 
     #[test]

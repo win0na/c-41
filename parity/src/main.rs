@@ -40,12 +40,19 @@ fn main() -> ExitCode {
                 false
             }
         },
+        Some("export") => match export(&args[1..]) {
+            Ok(ok) => ok,
+            Err(e) => {
+                eprintln!("parity: {e}");
+                false
+            }
+        },
         Some("-h" | "--help") => {
             usage();
             true
         }
         Some(other) => {
-            eprintln!("parity: unknown mode `{other}`; use film or cli");
+            eprintln!("parity: unknown mode `{other}`; use film, cli, or export");
             false
         }
     };
@@ -61,6 +68,7 @@ fn main() -> ExitCode {
 fn usage() {
     println!("usage: c41-parity [film|cli] [options]");
     println!("  film                 tables against the exact path (the default)");
+    println!("  export --cli PATH    exports the fixture from c41 and compares the CLI render");
     println!(
         "  cli --cli PATH [--input PHOTO] [--settings FILE] [--size N] [--actual PNG] [--tolerance N]"
     );
@@ -280,20 +288,13 @@ fn parse_cli(args: &[String]) -> Result<CliArgs, String> {
     })
 }
 
-/// Write the deterministic scan the CLI renders when no input is given.
+/// The deterministic scan: a neutral border and a colour ramp.
 ///
-/// A neutral border, a colour ramp, and a few patches exercise the develop
-/// pipeline without shipping a photo. The bytes are identical on every run.
-fn write_fixture(path: &Path) -> Result<(), String> {
+/// Samples are linear 0..1 so the same values feed the film path and the PNG
+/// written for the CLI.
+fn fixture_pixels() -> (u32, u32, Vec<[f32; 3]>) {
     let (width, height) = (256u32, 192u32);
-    let file = File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
-    encoder.set_color(png::ColorType::Rgb);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder
-        .write_header()
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut data = Vec::with_capacity((width * height * 3) as usize);
+    let mut pixels = Vec::with_capacity((width * height) as usize);
     for y in 0..height {
         for x in 0..width {
             let border = x < 8 || y < 8 || x >= width - 8 || y >= height - 8;
@@ -305,9 +306,30 @@ fn write_fixture(path: &Path) -> Result<(), String> {
                 let mean = (u16::from(fx) + u16::from(fy)) / 2;
                 [fx, fy, mean as u8]
             };
-            data.extend_from_slice(&[r, g, b]);
+            pixels.push([
+                f32::from(r) / 255.0,
+                f32::from(g) / 255.0,
+                f32::from(b) / 255.0,
+            ]);
         }
     }
+    (width, height, pixels)
+}
+
+/// Write the scan as an 8-bit PNG for the CLI.
+fn write_fixture(path: &Path) -> Result<(), String> {
+    let (width, height, pixels) = fixture_pixels();
+    let file = File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder
+        .write_header()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let data: Vec<u8> = pixels
+        .iter()
+        .flat_map(|p| p.iter().map(|v| (v * 255.0).round() as u8))
+        .collect();
     writer
         .write_image_data(&data)
         .map_err(|e| format!("{}: {e}", path.display()))
@@ -374,29 +396,112 @@ fn render(args: &CliArgs, out: &Path) -> Result<(), String> {
         .input
         .as_deref()
         .ok_or_else(|| "render: no input".to_string())?;
-    let mut command = Command::new(&args.cli);
+    run_cli(&args.cli, input, out, args.size, args.settings.as_deref())
+}
+
+fn run_cli(
+    cli: &Path,
+    input: &Path,
+    out: &Path,
+    size: u32,
+    settings: Option<&Path>,
+) -> Result<(), String> {
+    let mut command = Command::new(cli);
     command
         .arg("render")
         .arg(input)
         .arg("-o")
         .arg(out)
         .arg("--size")
-        .arg(args.size.to_string());
-    if let Some(settings) = &args.settings {
+        .arg(size.to_string());
+    if let Some(settings) = settings {
         command.arg("--settings").arg(settings);
     }
     let output = command
         .output()
-        .map_err(|e| format!("running {}: {e}", args.cli.display()))?;
+        .map_err(|e| format!("running {}: {e}", cli.display()))?;
     if !output.status.success() {
         return Err(format!(
             "{} exited {}: {}",
-            args.cli.display(),
+            cli.display(),
             output.status,
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
     Ok(())
+}
+
+/// The reference export: c41 writes a 16-bit TIFF, the CLI renders the same
+/// file, and the two are compared in sRGB 8-bit.
+fn export(args: &[String]) -> Result<bool, String> {
+    let args = parse_cli(args)?;
+    println!("parity: export");
+    let dir = Path::new("target/parity");
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+
+    let (width, height, pixels) = fixture_pixels();
+    let measurement =
+        c41_ffi::measure_scan(&pixels, width, height, &c41_ffi::ScanSettings::default())?;
+    let analysis = c41_ffi::analysis(&measurement, None)?;
+    let tiff = c41_ffi::export_tiff(
+        &pixels,
+        width,
+        height,
+        &analysis,
+        &c41_ffi::Params::default(),
+        c41_ffi::Encoding::Srgb,
+        None,
+    )?;
+    let exported = dir.join("c41.tiff");
+    std::fs::write(&exported, &tiff).map_err(|e| format!("{}: {e}", exported.display()))?;
+
+    let rendered = dir.join("cli-from-c41.png");
+    run_cli(&args.cli, &exported, &rendered, args.size, None)?;
+
+    let reference = c41_ffi::decode_rgb(&tiff)?;
+    let candidate = c41_ffi::decode_rgb(
+        &std::fs::read(&rendered).map_err(|e| format!("{}: {e}", rendered.display()))?,
+    )?;
+    if (reference.width, reference.height) != (candidate.width, candidate.height) {
+        return Err(format!(
+            "the CLI wrote {}x{}; c41 exported {}x{}",
+            candidate.width, candidate.height, reference.width, reference.height
+        ));
+    }
+    let (dw, dh, depth) = (reference.width, reference.height, reference.bit_depth);
+    let reference: Vec<[u8; 3]> = reference.pixels.iter().map(|p| to_srgb8(*p)).collect();
+    let candidate: Vec<[u8; 3]> = candidate.pixels.iter().map(|p| to_srgb8(*p)).collect();
+    let mut worst = 0u8;
+    let mut sum = 0u64;
+    let mut count = 0u64;
+    for (a, b) in reference.iter().zip(&candidate) {
+        for (x, y) in a.iter().zip(b) {
+            worst = worst.max(x.abs_diff(*y));
+            sum += u64::from(x.abs_diff(*y));
+            count += 1;
+        }
+    }
+    let mean = sum as f64 / count.max(1) as f64;
+    let passed = worst <= args.tolerance;
+    println!(
+        "  export: {dw}x{dh}, {depth}-bit, max {worst} of 255, mean {mean:.2}, tolerance {}, {}",
+        args.tolerance,
+        if passed { "ok" } else { "FAIL" }
+    );
+    Ok(passed)
+}
+
+fn to_srgb8(pixel: [f32; 3]) -> [u8; 3] {
+    fn encode(value: f32) -> u8 {
+        let value = value.clamp(0.0, 1.0);
+        let encoded = if value <= 0.003_130_8 {
+            12.92 * value
+        } else {
+            1.055 * value.powf(1.0 / 2.4) - 0.055
+        };
+        (encoded * 255.0).round() as u8
+    }
+    [encode(pixel[0]), encode(pixel[1]), encode(pixel[2])]
 }
 
 fn decode(path: &Path) -> Result<(u32, u32, Vec<[u8; 4]>), String> {

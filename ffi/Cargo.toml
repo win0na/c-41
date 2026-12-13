@@ -8,4 +8,5 @@ license.workspace = true
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
+lightcraft-codecs.workspace = true
 lightcraft-film.workspace = true

@@ -10,4 +10,5 @@ license = "MIT OR Apache-2.0"
 rust-version = "1.95"
 
 [workspace.dependencies]
+lightcraft-codecs = { path = "engine/crates/codecs", default-features = false }
 lightcraft-film = { path = "engine/crates/film" }

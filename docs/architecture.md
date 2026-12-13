@@ -54,9 +54,11 @@ sample and the neutral picker, and owns the review queue and the presentation.
 The parity harness compares the table path in `c41-ffi` with the crate's exact
 path on synthetic negatives. The CLI mode renders a generated fixture through
 the vendored `lightcraft-cli` twice, proves the bytes repeat, and compares a
-candidate PNG when one is given. `./scripts/check.sh` builds the CLI and runs
-both modes, so the reference and the boundary are checked together. The GPU
-pipeline joins when the Metal path lands.
+candidate PNG when one is given. The export mode writes a 16-bit TIFF from the
+c41 boundary, renders that file through the CLI, and compares the two.
+`./scripts/check.sh` builds the CLI and runs all three, so the reference and
+the boundary are checked together. The GPU pipeline joins when the Metal path
+lands.
 
 Dust and scratch detection uses a compact Core ML model trained on labeled
 scans. The compact model ships with the app; a larger model downloads on
