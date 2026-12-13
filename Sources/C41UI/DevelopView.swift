@@ -1,6 +1,7 @@
 #if canImport(SwiftUI)
 import C41Engine
 import C41Library
+import Foundation
 import SwiftUI
 
 enum DevelopTool: String, CaseIterable, Identifiable {
@@ -34,8 +35,10 @@ public struct DevelopView: View {
     @Environment(\.dismiss) private var dismiss
     private let scan: Data
     private let caption: String
-    private let metadata: ScanMetadata
+    private let onSave: ((ScanMetadata) -> Void)?
     private let showsDone: Bool
+    @State private var film: ScanMetadata
+    @State private var saved = false
     @State private var settings = DevelopSettings()
     @State private var frame = 0
     @State private var tool: DevelopTool = .tone
@@ -46,12 +49,14 @@ public struct DevelopView: View {
         scan: Data? = nil,
         caption: String = "Sample scan",
         metadata: ScanMetadata = ScanMetadata(),
-        showsDone: Bool = false
+        showsDone: Bool = false,
+        onSave: ((ScanMetadata) -> Void)? = nil
     ) {
         self.scan = scan ?? SampleScan.data
         self.caption = caption
-        self.metadata = metadata
         self.showsDone = showsDone
+        self.onSave = onSave
+        _film = State(initialValue: metadata)
     }
 
     public var body: some View {
@@ -198,22 +203,19 @@ public struct DevelopView: View {
                 case .detail:
                     Text("Film")
                         .font(.headline)
-                    if metadata == ScanMetadata() {
-                        Text("No sidecar fields.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        if !metadata.filmStock.isEmpty {
-                            labeled("Stock", metadata.filmStock)
+                    TextField("Stock", text: $film.filmStock)
+                    TextField("ISO", value: $film.iso, format: .number)
+                    TextField("Camera", text: $film.camera)
+                    TextField("Notes", text: $film.notes, axis: .vertical)
+                    if let onSave {
+                        Button("Save Sidecar") {
+                            onSave(film)
+                            saved = true
                         }
-                        if let iso = metadata.iso {
-                            labeled("ISO", "\(iso)")
-                        }
-                        if !metadata.camera.isEmpty {
-                            labeled("Camera", metadata.camera)
-                        }
-                        if !metadata.notes.isEmpty {
-                            Text(metadata.notes)
-                                .font(.subheadline)
+                        if saved {
+                            Text("Saved")
+                                .font(.caption)
+                                .foregroundStyle(Theme.accent)
                         }
                     }
                 case .crop:
@@ -252,18 +254,6 @@ public struct DevelopView: View {
             try? data.write(to: url)
             exported = true
         }
-    }
-
-    private func labeled(_ title: String, _ value: String) -> some View {
-        HStack {
-            Text(title)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Text(value)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-        }
-        .font(.subheadline)
     }
 
     private func slider(

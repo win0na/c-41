@@ -8,16 +8,19 @@ struct ScanDevelopView: View {
 
     @State private var scan: Data?
     @State private var metadata = ScanMetadata()
+    @State private var url: URL?
+    @State private var accessed = false
     @State private var error: String?
 
     var body: some View {
         Group {
-            if let scan {
+            if let scan, let url {
                 DevelopView(
                     scan: scan,
                     caption: item.name,
                     metadata: metadata,
-                    showsDone: true
+                    showsDone: true,
+                    onSave: { try? ScanSidecar.write($0, beside: url) }
                 )
             } else if let error {
                 ContentUnavailableView(
@@ -30,6 +33,11 @@ struct ScanDevelopView: View {
             }
         }
         .task { load() }
+        .onDisappear {
+            if accessed {
+                url?.stopAccessingSecurityScopedResource()
+            }
+        }
     }
 
     private func load() {
@@ -41,13 +49,9 @@ struct ScanDevelopView: View {
                 relativeTo: nil,
                 bookmarkDataIsStale: &stale
             )
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer {
-                if accessing {
-                    url.stopAccessingSecurityScopedResource()
-                }
-            }
+            accessed = url.startAccessingSecurityScopedResource()
             metadata = (try? ScanSidecar.read(beside: url)) ?? ScanMetadata()
+            self.url = url
             scan = try Data(contentsOf: url)
         } catch {
             self.error = error.localizedDescription
