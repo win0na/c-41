@@ -52,9 +52,11 @@ density space, the orange mask, presets, B&W, and tone. c41 wraps that crate in
 sample and the neutral picker, and owns the review queue and the presentation.
 
 The parity harness compares the table path in `c41-ffi` with the crate's exact
-path on synthetic negatives. The CLI mode renders a reference twice, proves the
-bytes repeat, and compares a candidate PNG when one is given. The GPU pipeline
-joins when the Metal path lands.
+path on synthetic negatives. The CLI mode renders a generated fixture through
+the vendored `lightcraft-cli` twice, proves the bytes repeat, and compares a
+candidate PNG when one is given. `./scripts/check.sh` builds the CLI and runs
+both modes, so the reference and the boundary are checked together. The GPU
+pipeline joins when the Metal path lands.
 
 Dust and scratch detection uses a compact Core ML model trained on labeled
 scans. The compact model ships with the app; a larger model downloads on

@@ -470,6 +470,16 @@ mod tests {
     }
 
     #[test]
+    fn a_missing_cli_fails_with_its_path() {
+        let error = cli(&["--cli".into(), "/nonexistent/lightcraft-cli".into()])
+            .expect_err("a missing binary must fail");
+        assert!(
+            error.contains("running /nonexistent/lightcraft-cli"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn stats_report_the_worst_channel() {
         let a = vec![[10, 20, 30, 255]];
         let b = vec![[10, 22, 30, 255]];
