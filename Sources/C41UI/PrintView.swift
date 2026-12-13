@@ -44,10 +44,10 @@ public struct PrintView: View {
                 .overlay {
                     GeometryReader { geometry in
                         let gap: CGFloat = 3
-                        let width = (geometry.size.width - gap * CGFloat(layout.columns + 1))
-                            / CGFloat(layout.columns)
-                        let height = (geometry.size.height - gap * CGFloat(layout.rows + 1))
-                            / CGFloat(layout.rows)
+                        let columns = CGFloat(layout.columns)
+                        let rows = CGFloat(layout.rows)
+                        let width = (geometry.size.width - gap * (columns + 1)) / columns
+                        let height = (geometry.size.height - gap * (rows + 1)) / rows
                         ForEach(0..<layout.columns * layout.rows, id: \.self) { index in
                             let column = index % layout.columns
                             let row = index / layout.columns
