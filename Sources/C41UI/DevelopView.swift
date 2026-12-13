@@ -40,6 +40,7 @@ struct DevelopSettings: Equatable {
     var mixRed = 0.0
     var mixGreen = 0.0
     var proof = EngineProof.none
+    var outputSharpen = 0.0
 }
 
 public struct DevelopView: View {
