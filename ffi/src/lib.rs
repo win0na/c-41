@@ -430,6 +430,7 @@ mod tests {
             0.0,
             0,
             false,
+            0.0,
         )
         .unwrap();
         let sharp = develop_tiff(
@@ -456,6 +457,7 @@ mod tests {
             0.0,
             0,
             false,
+            0.0,
         )
         .unwrap();
         let a = decode_rgb(&plain).unwrap().pixels;
@@ -625,6 +627,7 @@ mod tests {
             0.0,
             0,
             false,
+            0.0,
         )
         .unwrap();
         let inverted = develop_preview(
@@ -650,6 +653,7 @@ mod tests {
             0.0,
             0,
             false,
+            0.0,
         )
         .unwrap();
         let light = &positive.rgba[0..4];
@@ -675,6 +679,20 @@ mod tests {
         let (four, four_width, four_height) = rotate_flip(pixels, 3, 2, 4, false);
         assert_eq!((four_width, four_height), (zero_width, zero_height));
         assert_eq!(four, zero, "a full turn is not the identity");
+    }
+
+    #[test]
+    fn straightening_keeps_a_flat_frame_flat() {
+        let pixels = vec![[0.4f32, 0.2, 0.1]; 64];
+        let (same, width, height) = straighten_pixels(pixels.clone(), 8, 8, 0.0);
+        assert_eq!((width, height), (8, 8));
+        assert_eq!(same, pixels);
+        let (tilted, width, height) = straighten_pixels(pixels.clone(), 8, 8, 10.0);
+        assert!(width < 8 && height < 8, "{width}x{height} did not shrink");
+        let flat = tilted
+            .iter()
+            .all(|p| p.iter().zip(&pixels[0]).all(|(a, b)| (a - b).abs() < 1e-4));
+        assert!(flat, "{:?}", tilted[0]);
     }
 
     #[test]
@@ -928,6 +946,7 @@ pub fn develop_preview(
     crop_bottom: f32,
     rotation: u32,
     flip: bool,
+    straighten: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1000,6 +1019,7 @@ pub fn develop_preview(
         crop_bottom,
     );
     let (converted, width, height) = rotate_flip(converted, width, height, rotation, flip);
+    let (converted, width, height) = straighten_pixels(converted, width, height, straighten);
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -1533,6 +1553,77 @@ fn rotate_flip(
     (rotated, new_width, new_height)
 }
 
+/// Straighten a row-major frame by a small angle.
+///
+/// The frame shrinks to the largest rectangle that fits inside the turned
+/// source, so no black corners appear. The output is sampled bilinearly with
+/// an edge clamp, and a zero angle or an empty frame comes back unchanged.
+fn straighten_pixels(
+    pixels: Vec<[f32; 3]>,
+    width: u32,
+    height: u32,
+    degrees: f32,
+) -> (Vec<[f32; 3]>, u32, u32) {
+    let degrees = degrees.clamp(-45.0, 45.0);
+    if degrees == 0.0 || pixels.is_empty() || width == 0 || height == 0 {
+        return (pixels, width, height);
+    }
+    let angle = degrees.to_radians();
+    let c = angle.cos().abs();
+    let s = angle.sin().abs();
+    let area = width as f32 * height as f32;
+    let nw = (area / (width as f32 * s + height as f32 * c)).round() as u32;
+    let nh = (area / (width as f32 * c + height as f32 * s)).round() as u32;
+    let nw = nw.clamp(1, width);
+    let nh = nh.clamp(1, height);
+    let cos = angle.cos();
+    let sin = angle.sin();
+    let mut out = Vec::with_capacity((nw * nh) as usize);
+    for dy in 0..nh {
+        for dx in 0..nw {
+            let u = ((dx as f32 + 0.5) / nw as f32 - 0.5) * width as f32;
+            let v = ((dy as f32 + 0.5) / nh as f32 - 0.5) * height as f32;
+            let sx = u * cos + v * sin + width as f32 / 2.0;
+            let sy = -u * sin + v * cos + height as f32 / 2.0;
+            out.push(sample_bilinear(
+                &pixels,
+                width as usize,
+                height as usize,
+                sx,
+                sy,
+            ));
+        }
+    }
+    (out, nw, nh)
+}
+
+/// Sample a row-major frame at a fractional point with an edge clamp.
+fn sample_bilinear(pixels: &[[f32; 3]], width: usize, height: usize, x: f32, y: f32) -> [f32; 3] {
+    let max_x = (width - 1) as f32;
+    let max_y = (height - 1) as f32;
+    let x = x.clamp(0.0, max_x);
+    let y = y.clamp(0.0, max_y);
+    let x0 = x.floor() as usize;
+    let y0 = y.floor() as usize;
+    let x1 = (x0 + 1).min(width - 1);
+    let y1 = (y0 + 1).min(height - 1);
+    let fx = x - x0 as f32;
+    let fy = y - y0 as f32;
+    let at = |px: usize, py: usize| pixels[py * width + px];
+    let top = mix_rgb(at(x0, y0), at(x1, y0), fx);
+    let bottom = mix_rgb(at(x0, y1), at(x1, y1), fx);
+    mix_rgb(top, bottom, fy)
+}
+
+/// Blend two pixels by `t`.
+fn mix_rgb(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
+
 /// Inverts and develops an encoded image into a 16-bit TIFF with a profile.
 #[uniffi::export]
 #[allow(clippy::too_many_arguments)]
@@ -1560,6 +1651,7 @@ pub fn develop_tiff(
     crop_bottom: f32,
     rotation: u32,
     flip: bool,
+    straighten: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1638,5 +1730,6 @@ pub fn develop_tiff(
         crop_bottom,
     );
     let (converted, width, height) = rotate_flip(converted, width, height, rotation, flip);
+    let (converted, width, height) = straighten_pixels(converted, width, height, straighten);
     export_samples(&converted, width, height, options).map_err(failed)
 }

@@ -83,7 +83,8 @@ public enum EngineDevelop {
         cropRight: Double,
         cropBottom: Double,
         rotation: UInt32,
-        flip: Bool
+        flip: Bool,
+        straighten: Double
     ) throws -> EnginePreview {
         let preview = try developPreview(
             scan: scan,
@@ -107,7 +108,8 @@ public enum EngineDevelop {
             cropRight: Float(cropRight),
             cropBottom: Float(cropBottom),
             rotation: rotation,
-            flip: flip
+            flip: flip,
+            straighten: Float(straighten)
         )
         return EnginePreview(
             width: Int(preview.width),
@@ -179,7 +181,8 @@ public enum EngineDevelop {
         cropRight: Double,
         cropBottom: Double,
         rotation: UInt32,
-        flip: Bool
+        flip: Bool,
+        straighten: Double
     ) throws -> Data {
         try developTiff(
             scan: scan,
@@ -204,7 +207,8 @@ public enum EngineDevelop {
             cropRight: Float(cropRight),
             cropBottom: Float(cropBottom),
             rotation: rotation,
-            flip: flip
+            flip: flip,
+            straighten: Float(straighten)
         )
     }
 }

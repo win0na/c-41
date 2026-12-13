@@ -47,6 +47,7 @@ struct DevelopSettings: Equatable {
     var cropBottom = 0.0
     var rotation = 0
     var flip = false
+    var straighten = 0.0
 }
 
 public struct DevelopView: View {
@@ -147,7 +148,8 @@ public struct DevelopView: View {
                         cropRight: values.cropRight,
                         cropBottom: values.cropBottom,
                         rotation: UInt32(values.rotation),
-                        flip: values.flip
+                        flip: values.flip,
+                        straighten: values.straighten
                     )
                 }.value
                 self.preview = preview
@@ -345,6 +347,7 @@ public struct DevelopView: View {
                         Text("270°").tag(3)
                     }
                     .accessibilityIdentifier("rotation")
+                    slider("Straighten", value: $settings.straighten, range: -45...45)
                     Toggle("Flip", isOn: $settings.flip)
                 }
             }
@@ -408,7 +411,8 @@ public struct DevelopView: View {
                     cropRight: values.cropRight,
                     cropBottom: values.cropBottom,
                     rotation: UInt32(values.rotation),
-                    flip: values.flip
+                    flip: values.flip,
+                    straighten: values.straighten
                 )
             }.value
             guard let data else { return }
