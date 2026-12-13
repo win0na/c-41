@@ -238,7 +238,8 @@ public enum ContactSheetPDF {
                 (32...126).contains(scalar.value) ? Character(scalar) : "?"
             }
         )
-        safe
+        return
+            safe
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "(", with: "\\(")
             .replacingOccurrences(of: ")", with: "\\)")
