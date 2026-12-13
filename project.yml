@@ -10,6 +10,7 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    COMPILER_INDEX_STORE_ENABLE: NO
 targets:
   C41Engine:
     type: framework

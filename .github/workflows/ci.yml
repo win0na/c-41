@@ -110,26 +110,54 @@ jobs:
       - name: Generate the project
         if: needs.changes.outputs.simulator == 'true'
         run: xcodegen generate --spec project.yml
-      - name: Boot the iPad
+      - name: Start the iPad
         if: needs.changes.outputs.simulator == 'true'
         run: |
-          /usr/bin/time -p xcrun simctl bootstatus 'iPad Pro 13-inch (M5)' -b \
-            2>&1 | tee boot.log
-      - name: Build and test
+          UDID=$(xcrun simctl list -j devices available | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          for runtime, entries in devices.items():
+              for entry in entries:
+                  if entry["name"] == "iPad Pro 13-inch (M5)" and entry["isAvailable"]:
+                      print(entry["udid"])
+                      raise SystemExit
+          raise SystemExit("no iPad Pro 13-inch (M5) device")
+          ')
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "booting $UDID"
+          nohup /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
+            > boot.log 2>&1 &
+          echo "boot started in the background"
+      - name: Build for testing
         if: needs.changes.outputs.simulator == 'true'
         run: |
           set -o pipefail
-          SECONDS=0
-          xcodebuild test \
+          /usr/bin/time -p xcodebuild build-for-testing \
             -scheme c41 \
-            -destination 'platform=iOS Simulator,name=iPad Pro 13-inch (M5),OS=27.2' \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$PWD/build" \
+            -parallel-testing-enabled NO \
+            | tee xcodebuild.log
+      - name: Wait for the iPad
+        if: needs.changes.outputs.simulator == 'true'
+        run: |
+          /usr/bin/time -p xcrun simctl bootstatus "$SIM_UDID" -b \
+            2>&1 | tee -a boot.log
+      - name: Run the UI tests
+        if: needs.changes.outputs.simulator == 'true'
+        run: |
+          set -o pipefail
+          XCTESTRUN=$(find build/Build/Products -maxdepth 1 -name '*.xctestrun' -print -quit)
+          echo "using $XCTESTRUN"
+          /usr/bin/time -p xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
+            -destination "id=$SIM_UDID" \
+            -only-testing:C41UITests \
             -resultBundlePath "$PWD/TestResults.xcresult" \
             -parallel-testing-enabled NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
-            -showBuildTimingSummary \
-            | tee xcodebuild.log
-          echo "xcodebuild took ${SECONDS}s"
+            | tee -a xcodebuild.log
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |

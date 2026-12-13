@@ -12,3 +12,4 @@ xtool/
 /target/
 .bsp/
 *.xcresult
+/build/
