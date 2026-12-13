@@ -222,7 +222,9 @@ public enum EngineDevelop {
         )
     }
 
-    /// Decode a scan with neutral settings, for a contact sheet frame.
+    /// Decode a scan the way the app opens it, for a contact sheet frame.
+    ///
+    /// Inversion matches the Develop default, so a sheet shows positives.
     public static func neutral(scan: Data) throws -> EnginePreview {
         try preview(
             scan: scan,
@@ -230,7 +232,7 @@ public enum EngineDevelop {
             contrast: 0,
             saturation: 0,
             monochrome: false,
-            invert: false,
+            invert: true,
             grain: 0,
             vignette: 0,
             sharpen: 0,
