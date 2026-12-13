@@ -89,7 +89,7 @@ jobs:
     name: simulator
     needs: changes
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Skip the simulator for docs-only changes
         if: needs.changes.outputs.simulator != 'true'
@@ -179,6 +179,61 @@ jobs:
       - name: Stop the iPad
         if: always() && needs.changes.outputs.simulator == 'true'
         run: xcrun simctl shutdown all || true
+      - name: Start the iPhone
+        if: always() && needs.changes.outputs.simulator == 'true'
+        continue-on-error: true
+        run: |
+          UDID=$(xcrun simctl list -j devices available | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          best = None
+          for runtime, entries in devices.items():
+              for entry in entries:
+                  if entry["name"].startswith("iPhone") and entry["isAvailable"]:
+                      if best is None or runtime > best[0]:
+                          best = (runtime, entry["udid"])
+          if best is None:
+              raise SystemExit("no iPhone device")
+          print(best[1])
+          ')
+          echo "IPHONE_UDID=$UDID" >> "$GITHUB_ENV"
+          /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
+            2>&1 | tee boot-iphone.log
+
+      # The iPhone layout is unproven, so this step reports evidence without
+      # failing the gate until it passes.
+      - name: Run the UI tests on the iPhone
+        if: always() && needs.changes.outputs.simulator == 'true' && env.IPHONE_UDID != ''
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          XCTESTRUN=$(find ~/Library/Developer/Xcode/DerivedData -name '*.xctestrun' -print -quit)
+          echo "using $XCTESTRUN on $IPHONE_UDID"
+          /usr/bin/time -p xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
+            -destination "id=$IPHONE_UDID" \
+            -only-testing:C41UITests \
+            -resultBundlePath "$RUNNER_TEMP/TestResults-iPhone.xcresult" \
+            -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
+            -enableCodeCoverage NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 180 \
+            | tee -a xcodebuild.log
+
+      - name: Stop the iPhone
+        if: always() && needs.changes.outputs.simulator == 'true'
+        run: xcrun simctl shutdown all || true
+
+      - name: Export iPhone screenshots
+        if: always() && needs.changes.outputs.simulator == 'true'
+        run: |
+          test -d "$RUNNER_TEMP/TestResults-iPhone.xcresult" || exit 0
+          mkdir -p screenshots-iphone
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/TestResults-iPhone.xcresult" \
+            --output-path screenshots-iphone || true
+
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
@@ -193,15 +248,19 @@ jobs:
           name: simulator
           path: |
             screenshots
+            screenshots-iphone
             xcodebuild.log
             boot.log
+            boot-iphone.log
           compression-level: 0
           retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure() && needs.changes.outputs.simulator == 'true'
         with:
           name: simulator-xcresult
-          path: /Users/runner/work/_temp/TestResults.xcresult
+          path: |
+            /Users/runner/work/_temp/TestResults.xcresult
+            /Users/runner/work/_temp/TestResults-iPhone.xcresult
           compression-level: 1
           retention-days: 7
 
