@@ -10,10 +10,12 @@ soft proof, and contact sheets.
 
 ## Status
 
-The project is an early scaffold. The SwiftUI shell has three tabs today:
-Library, Print, and Settings. Library and Print show empty states. The Rust
-`C41-ffi` boundary and the film parity harness pass. The simulator build and UI
-tests run on GitHub Actions.
+C-41 is in release preparation. The app opens to four tabs: Library, Develop,
+Print, and Settings. Develop carries the film lab and writes a 16-bit TIFF or
+an sRGB JPEG. Print lays out a contact sheet and writes a PDF with the output
+profile. Library imports by reference and keeps the film fields in an XMP
+sidecar. `C41-ffi` and the parity harness pass, and GitHub Actions runs the
+simulator build and the UI tests.
 
 ## Local checks
 
