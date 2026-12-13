@@ -45,6 +45,7 @@ public struct DevelopView: View {
     @State private var image: CGImage?
     @State private var preview: EnginePreview?
     @State private var dust: [EngineDustSpot] = []
+    @State private var dustThreshold = 0.08
     @State private var exported = false
 
     public init(
@@ -226,6 +227,16 @@ public struct DevelopView: View {
                     Divider()
                     Text("Dust")
                         .font(.headline)
+                    HStack {
+                        Text("Threshold")
+                        Spacer()
+                        Text(dustThreshold, format: .number.precision(.fractionLength(2)))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                    Slider(value: $dustThreshold, in: 0.02...0.30)
+                        .accessibilityLabel("Dust threshold")
                     if dust.isEmpty {
                         Button("Detect Dust") { detectDust() }
                     } else {
@@ -272,7 +283,7 @@ public struct DevelopView: View {
 
     private func detectDust() {
         guard let preview else { return }
-        dust = EngineDevelop.dust(preview)
+        dust = EngineDevelop.dust(preview, threshold: Float(dustThreshold))
     }
 
     private func export() {
