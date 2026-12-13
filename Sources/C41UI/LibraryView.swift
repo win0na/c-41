@@ -61,6 +61,7 @@ public struct LibraryView: View {
             .onChange(of: query) { _, _ in load() }
             .toolbar {
                 Button("Import", systemImage: "plus") { isImporting = true }
+                    .keyboardShortcut("i", modifiers: .command)
             }
             .fileImporter(
                 isPresented: $isImporting,

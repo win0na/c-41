@@ -32,6 +32,7 @@ public struct PrintView: View {
                     Button("Export PDF", systemImage: "square.and.arrow.up") {
                         export()
                     }
+                    .keyboardShortcut("p", modifiers: .command)
                     .disabled(stack == nil || isExporting)
                 }
                 ToolbarItem(placement: .secondaryAction) {

@@ -114,10 +114,12 @@ public struct DevelopView: View {
                     Button("Undo", systemImage: "arrow.uturn.backward") {
                         undo()
                     }
+                    .keyboardShortcut("z", modifiers: .command)
                     .disabled(undoStack.isEmpty)
                     Button("Redo", systemImage: "arrow.uturn.forward") {
                         redo()
                     }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
                     .disabled(redoStack.isEmpty)
                 }
                 ToolbarItem(placement: .primaryAction) {
