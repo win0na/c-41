@@ -418,6 +418,14 @@ mod tests {
     }
 
     #[test]
+    fn a_red_mix_whitens_a_red_frame() {
+        let p = [1.0f32, 0.0, 0.0];
+        assert_eq!(apply_mixer(vec![p], 100.0, 0.0), vec![[1.0, 1.0, 1.0]]);
+        assert_eq!(apply_mixer(vec![p], 0.0, 100.0), vec![[0.0, 0.0, 0.0]]);
+        assert_eq!(apply_mixer(vec![p], 0.0, 0.0), vec![p]);
+    }
+
+    #[test]
     fn noise_reduction_smooths_chroma() {
         let (width, height) = (8usize, 8usize);
         let mut pixels = vec![[0.5f32; 3]; width * height];
@@ -524,10 +532,12 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0.0,
+            0.0,
         )
         .unwrap();
         let inverted = develop_preview(
-            scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         )
         .unwrap();
         let light = &positive.rgba[0..4];
@@ -745,6 +755,8 @@ pub fn develop_preview(
     halation: f32,
     noise: f32,
     curve: f32,
+    mix_red: f32,
+    mix_green: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -756,7 +768,7 @@ pub fn develop_preview(
     .map_err(failed)?;
     let analysis = analysis(&measurement, None).map_err(failed)?;
     let params = Params {
-        monochrome,
+        monochrome: monochrome && mix_red == 0.0 && mix_green == 0.0,
         ..Default::default()
     };
     let options = ExportOptions {
@@ -805,6 +817,7 @@ pub fn develop_preview(
         noise,
     );
     let converted = add_curve(converted, curve);
+    let converted = apply_mixer(converted, mix_red, mix_green);
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -1155,6 +1168,23 @@ fn add_curve(pixels: Vec<[f32; 3]>, amount: f32) -> Vec<[f32; 3]> {
         .collect()
 }
 
+/// Mix the channels into one luminance plane, weighted by red and green.
+fn apply_mixer(pixels: Vec<[f32; 3]>, red: f32, green: f32) -> Vec<[f32; 3]> {
+    if red <= 0.0 && green <= 0.0 {
+        return pixels;
+    }
+    let r = (red / 100.0).clamp(0.0, 1.0);
+    let g = (green / 100.0).clamp(0.0, 1.0);
+    let b = (1.0 - r - g).max(0.0);
+    pixels
+        .into_iter()
+        .map(|pixel| {
+            let luma = r * pixel[0] + g * pixel[1] + b * pixel[2];
+            [luma; 3]
+        })
+        .collect()
+}
+
 /// Smooth chroma noise while keeping most of the luminance detail.
 fn add_noise_reduction(
     mut pixels: Vec<[f32; 3]>,
@@ -1243,6 +1273,8 @@ pub fn develop_tiff(
     halation: f32,
     noise: f32,
     curve: f32,
+    mix_red: f32,
+    mix_green: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1254,7 +1286,7 @@ pub fn develop_tiff(
     .map_err(failed)?;
     let analysis = analysis(&measurement, None).map_err(failed)?;
     let params = Params {
-        monochrome,
+        monochrome: monochrome && mix_red == 0.0 && mix_green == 0.0,
         ..Default::default()
     };
     let options = ExportOptions {
@@ -1303,5 +1335,6 @@ pub fn develop_tiff(
         noise,
     );
     let converted = add_curve(converted, curve);
+    let converted = apply_mixer(converted, mix_red, mix_green);
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }

@@ -935,7 +935,7 @@ public func detectDust(pixels: Data, width: UInt32, height: UInt32, threshold: F
 /**
  * Inverts and develops an encoded image into sRGB RGBA8.
  */
-public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float)throws  -> Preview  {
+public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float)throws  -> Preview  {
     return try  FfiConverterTypePreview_lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_preview(
@@ -951,14 +951,16 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
         FfiConverterFloat.lower(sharpenMask),
         FfiConverterFloat.lower(halation),
         FfiConverterFloat.lower(noise),
-        FfiConverterFloat.lower(curve),uniffiCallStatus
+        FfiConverterFloat.lower(curve),
+        FfiConverterFloat.lower(mixRed),
+        FfiConverterFloat.lower(mixGreen),uniffiCallStatus
     )
 })
 }
 /**
  * Inverts and develops an encoded image into a 16-bit TIFF with a profile.
  */
-public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float)throws  -> Data  {
+public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_tiff(
@@ -975,7 +977,9 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
         FfiConverterFloat.lower(sharpenMask),
         FfiConverterFloat.lower(halation),
         FfiConverterFloat.lower(noise),
-        FfiConverterFloat.lower(curve),uniffiCallStatus
+        FfiConverterFloat.lower(curve),
+        FfiConverterFloat.lower(mixRed),
+        FfiConverterFloat.lower(mixGreen),uniffiCallStatus
     )
 })
 }
@@ -1012,10 +1016,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_c41_ffi_checksum_func_detect_dust() != 18046) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_preview() != 13046) {
+    if (uniffi_c41_ffi_checksum_func_develop_preview() != 8434) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 43826) {
+    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 39619) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_c41_ffi_checksum_func_heal_dust() != 32691) {

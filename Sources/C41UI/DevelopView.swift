@@ -36,6 +36,9 @@ struct DevelopSettings: Equatable {
     var halation = 0.0
     var noise = 0.0
     var curve = 0.0
+    var monochrome = false
+    var mixRed = 0.0
+    var mixGreen = 0.0
 }
 
 public struct DevelopView: View {
@@ -106,7 +109,7 @@ public struct DevelopView: View {
                         exposure: values.exposure,
                         contrast: values.contrast,
                         saturation: values.saturation,
-                        monochrome: false,
+                        monochrome: values.monochrome,
                         invert: values.inversion,
                         grain: values.grain,
                         vignette: values.vignette,
@@ -114,7 +117,9 @@ public struct DevelopView: View {
                         mask: values.sharpenMask,
                         halation: values.halation,
                         noise: values.noise,
-                        curve: values.curve
+                        curve: values.curve,
+                        mixRed: values.mixRed,
+                        mixGreen: values.mixGreen
                     )
                 }.value
                 self.preview = preview
@@ -222,6 +227,11 @@ public struct DevelopView: View {
                     Text("Colour")
                         .font(.headline)
                     slider("Saturation", value: $settings.saturation, range: -100...100)
+                    Toggle("Monochrome", isOn: $settings.monochrome)
+                    if settings.monochrome {
+                        slider("Red mix", value: $settings.mixRed, range: 0...100)
+                        slider("Green mix", value: $settings.mixGreen, range: 0...100)
+                    }
                 case .detail:
                     Text("Film")
                         .font(.headline)
@@ -316,7 +326,7 @@ public struct DevelopView: View {
                     exposure: values.exposure,
                     contrast: values.contrast,
                     saturation: values.saturation,
-                    monochrome: false,
+                    monochrome: values.monochrome,
                     invert: values.inversion,
                     grain: values.grain,
                     vignette: values.vignette,
@@ -324,7 +334,9 @@ public struct DevelopView: View {
                     mask: values.sharpenMask,
                     halation: values.halation,
                     noise: values.noise,
-                    curve: values.curve
+                    curve: values.curve,
+                    mixRed: values.mixRed,
+                    mixGreen: values.mixGreen
                 )
             }.value
             guard let data else { return }
