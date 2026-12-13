@@ -5,6 +5,8 @@
 //! functions mirror `lightcraft-film`: measure a scan once, then convert every
 //! sample of that scan with the same analysis.
 
+uniffi::setup_scaffolding!();
+
 pub use lightcraft_film::measure::Measurement;
 pub use lightcraft_film::{Analysis, Encoding, Params};
 
@@ -483,4 +485,93 @@ mod tests {
             .fold(0.0f32, f32::max);
         assert!(worst < 2e-3, "tables drift by {worst}");
     }
+}
+
+/// A failure at the boundary.
+#[derive(Debug, uniffi::Error)]
+pub enum DevelopError {
+    Failed { message: String },
+}
+
+impl std::fmt::Display for DevelopError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DevelopError::Failed { message } => formatter.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for DevelopError {}
+
+/// An RGBA8 image the app can draw.
+#[derive(Debug, uniffi::Record)]
+pub struct Preview {
+    pub width: u32,
+    pub height: u32,
+    /// Row-major RGBA, four bytes per pixel.
+    pub rgba: Vec<u8>,
+}
+
+/// Inverts and develops an encoded image into sRGB RGBA8.
+#[uniffi::export]
+pub fn develop_preview(
+    scan: Vec<u8>,
+    exposure: f32,
+    contrast: f32,
+    saturation: f32,
+    monochrome: bool,
+) -> Result<Preview, DevelopError> {
+    let decoded = decode_rgb(&scan).map_err(failed)?;
+    let measurement = measure_scan(
+        &decoded.pixels,
+        decoded.width,
+        decoded.height,
+        &ScanSettings::default(),
+    )
+    .map_err(failed)?;
+    let analysis = analysis(&measurement, None).map_err(failed)?;
+    let params = Params {
+        monochrome,
+        ..Default::default()
+    };
+    let options = ExportOptions {
+        encoding: Encoding::Linear,
+        profile: Profile::Srgb,
+        neutral: None,
+        exposure,
+        contrast,
+        saturation,
+    };
+    let converted = convert_scan(
+        &decoded.pixels,
+        &analysis,
+        &params,
+        options.encoding,
+        options.neutral,
+    );
+    let tone =
+        (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
+    let mut rgba = Vec::with_capacity(converted.len() * 4);
+    for pixel in &converted {
+        for value in encode_for_profile(*pixel, options, tone.as_ref()) {
+            rgba.push(quantize8(value));
+        }
+        rgba.push(255);
+    }
+    Ok(Preview {
+        width: decoded.width,
+        height: decoded.height,
+        rgba,
+    })
+}
+
+fn failed(message: String) -> DevelopError {
+    DevelopError::Failed { message }
+}
+
+fn quantize8(value: f32) -> u8 {
+    if !value.is_finite() {
+        return 0;
+    }
+    (value.clamp(0.0, 1.0) * 255.0).round() as u8
 }

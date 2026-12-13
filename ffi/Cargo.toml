@@ -8,7 +8,12 @@ license.workspace = true
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
+uniffi = { version = "0.33", features = ["cli"] }
 craft-develop.workspace = true
 lightcraft-codecs.workspace = true
 lightcraft-color.workspace = true
 lightcraft-film.workspace = true
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
