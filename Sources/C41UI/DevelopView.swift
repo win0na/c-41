@@ -19,8 +19,10 @@ public struct DevelopView: View {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     canvas
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Divider()
                     filmstrip
+                        .frame(height: 92)
                 }
                 Divider()
                 inspector
