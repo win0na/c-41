@@ -34,6 +34,14 @@ public final class Catalog: Sendable {
                 table.column("importedAt", .datetime).notNull()
             }
         }
+        migrator.registerMigration("add-film-fields") { db in
+            try db.alter(table: "scan") { table in
+                table.add(column: "filmStock", .text).notNull().defaults(to: "")
+                table.add(column: "iso", .integer)
+                table.add(column: "camera", .text).notNull().defaults(to: "")
+                table.add(column: "notes", .text).notNull().defaults(to: "")
+            }
+        }
         try migrator.migrate(queue)
     }
 
@@ -43,11 +51,37 @@ public final class Catalog: Sendable {
         }
     }
 
+    public func update(_ item: ScanRecord) throws {
+        try queue.write { db in
+            try item.update(db)
+        }
+    }
+
     public func items() throws -> [ScanRecord] {
         try queue.read { db in
             try ScanRecord
                 .order(Column("importedAt").desc)
                 .fetchAll(db)
+        }
+    }
+
+    /// Find scans whose file name or film fields contain `query`.
+    public func search(_ query: String) throws -> [ScanRecord] {
+        let term = "%\(query)%"
+        return try queue.read { db in
+            try ScanRecord.fetchAll(
+                db,
+                sql: """
+                    SELECT * FROM scan
+                    WHERE name LIKE ?
+                       OR filmStock LIKE ?
+                       OR camera LIKE ?
+                       OR notes LIKE ?
+                       OR CAST(iso AS TEXT) LIKE ?
+                    ORDER BY importedAt DESC
+                    """,
+                arguments: [term, term, term, term, term]
+            )
         }
     }
 

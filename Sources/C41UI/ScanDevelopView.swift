@@ -5,6 +5,7 @@ import SwiftUI
 /// Resolve a catalog bookmark and hand the scan to the canvas.
 struct ScanDevelopView: View {
     let item: ScanRecord
+    var onSaved: ((ScanMetadata) -> Void)?
 
     @State private var scan: Data?
     @State private var metadata = ScanMetadata()
@@ -20,7 +21,11 @@ struct ScanDevelopView: View {
                     caption: item.name,
                     metadata: metadata,
                     showsDone: true,
-                    onSave: { try? ScanSidecar.write($0, beside: url) }
+                    onSave: { metadata in
+                    guard let url else { return }
+                    try? ScanSidecar.write(metadata, beside: url)
+                    onSaved?(metadata)
+                }
                 )
             } else if let error {
                 ContentUnavailableView(

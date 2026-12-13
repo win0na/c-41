@@ -9,16 +9,28 @@ public struct ScanRecord: Codable, Identifiable, Equatable, Sendable {
     public var name: String
     public var bookmark: Data
     public var importedAt: Date
+    public var filmStock: String
+    public var iso: Int?
+    public var camera: String
+    public var notes: String
 
     public init(
         id: String = UUID().uuidString,
         name: String,
         bookmark: Data,
-        importedAt: Date = .now
+        importedAt: Date = .now,
+        filmStock: String = "",
+        iso: Int? = nil,
+        camera: String = "",
+        notes: String = ""
     ) {
         self.id = id
         self.name = name
         self.bookmark = bookmark
         self.importedAt = importedAt
+        self.filmStock = filmStock
+        self.iso = iso
+        self.camera = camera
+        self.notes = notes
     }
 }

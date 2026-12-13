@@ -9,13 +9,16 @@ public struct LibraryView: View {
     @State private var isImporting = false
     @State private var message: String?
     @State private var opened: ScanRecord?
+    @State private var query = ""
 
     public init() {}
 
     public var body: some View {
         NavigationStack {
             Group {
-                if items.isEmpty {
+                if items.isEmpty && !query.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                } else if items.isEmpty {
                     ContentUnavailableView {
                         Label("No Scans", systemImage: "film.stack")
                     } description: {
@@ -38,6 +41,11 @@ public struct LibraryView: View {
                 }
             }
             .navigationTitle("Library")
+            .searchable(
+                text: $query,
+                prompt: "Name, stock, camera, notes"
+            )
+            .onChange(of: query) { _, _ in load() }
             .toolbar {
                 Button("Import", systemImage: "plus") { isImporting = true }
             }
@@ -65,7 +73,9 @@ public struct LibraryView: View {
                 Text(message ?? "")
             }
             .fullScreenCover(item: $opened) { item in
-                ScanDevelopView(item: item)
+                ScanDevelopView(item: item) { metadata in
+                    save(metadata, for: item)
+                }
             }
             .task { load() }
         }
@@ -75,7 +85,7 @@ public struct LibraryView: View {
         do {
             let catalog = try catalog ?? Catalog(url: catalogURL())
             self.catalog = catalog
-            items = try catalog.items()
+            items = query.isEmpty ? try catalog.items() : try catalog.search(query)
         } catch {
             message = error.localizedDescription
         }
@@ -95,8 +105,16 @@ public struct LibraryView: View {
             }
             do {
                 let bookmark = try url.bookmarkData()
+                let film = try? ScanSidecar.read(beside: url)
                 try catalog.add(
-                    ScanRecord(name: url.lastPathComponent, bookmark: bookmark)
+                    ScanRecord(
+                        name: url.lastPathComponent,
+                        bookmark: bookmark,
+                        filmStock: film?.filmStock ?? "",
+                        iso: film?.iso,
+                        camera: film?.camera ?? "",
+                        notes: film?.notes ?? ""
+                    )
                 )
             } catch {
                 message = "\(url.lastPathComponent): \(error.localizedDescription)"
@@ -104,6 +122,21 @@ public struct LibraryView: View {
             }
         }
         load()
+    }
+
+    private func save(_ metadata: ScanMetadata, for item: ScanRecord) {
+        guard let catalog else { return }
+        var updated = item
+        updated.filmStock = metadata.filmStock
+        updated.iso = metadata.iso
+        updated.camera = metadata.camera
+        updated.notes = metadata.notes
+        do {
+            try catalog.update(updated)
+            load()
+        } catch {
+            message = error.localizedDescription
+        }
     }
 
     private func delete(at offsets: IndexSet) {

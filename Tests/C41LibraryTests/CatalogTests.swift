@@ -32,3 +32,63 @@ import Testing
 
     #expect(try catalog.items().isEmpty)
 }
+
+@Test func searchesTheNameAndFilmFields() throws {
+    let catalog = try Catalog()
+    try catalog.add(
+        ScanRecord(
+            name: "portra-frame-01.tif",
+            bookmark: Data([1]),
+            filmStock: "Portra 400",
+            iso: 400,
+            camera: "Mamiya RZ67",
+            notes: "pushed one stop"
+        )
+    )
+    try catalog.add(
+        ScanRecord(
+            name: "delta-frame-02.tif",
+            bookmark: Data([2]),
+            filmStock: "Delta 3200",
+            iso: 3200,
+            camera: "Nikon F3",
+            notes: "night roll"
+        )
+    )
+
+    #expect(try catalog.search("portra").map(\.name) == ["portra-frame-01.tif"])
+    #expect(try catalog.search("nikon").map(\.name) == ["delta-frame-02.tif"])
+    #expect(try catalog.search("3200").map(\.name) == ["delta-frame-02.tif"])
+    #expect(try catalog.search("pushed").map(\.name) == ["portra-frame-01.tif"])
+}
+
+@Test func searchIgnoresCase() throws {
+    let catalog = try Catalog()
+    try catalog.add(
+        ScanRecord(
+            name: "Roll-01.tif",
+            bookmark: Data([1]),
+            filmStock: "Ektar 100"
+        )
+    )
+
+    #expect(try catalog.search("ektar").count == 1)
+}
+
+@Test func updateReplacesTheFilmFields() throws {
+    let catalog = try Catalog()
+    var item = ScanRecord(name: "a.tif", bookmark: Data([1]))
+    try catalog.add(item)
+
+    item.filmStock = "HP5 Plus"
+    item.iso = 1600
+    item.camera = "Pentax 67"
+    item.notes = "expired"
+    try catalog.update(item)
+
+    let stored = try catalog.items().first
+    #expect(stored?.filmStock == "HP5 Plus")
+    #expect(stored?.iso == 1600)
+    #expect(stored?.camera == "Pentax 67")
+    #expect(stored?.notes == "expired")
+}
