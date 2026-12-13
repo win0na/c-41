@@ -45,6 +45,8 @@ struct DevelopSettings: Equatable {
     var cropTop = 0.0
     var cropRight = 0.0
     var cropBottom = 0.0
+    var rotation = 0
+    var flip = false
 }
 
 public struct DevelopView: View {
@@ -143,7 +145,9 @@ public struct DevelopView: View {
                         cropLeft: values.cropLeft,
                         cropTop: values.cropTop,
                         cropRight: values.cropRight,
-                        cropBottom: values.cropBottom
+                        cropBottom: values.cropBottom,
+                        rotation: UInt32(values.rotation),
+                        flip: values.flip
                     )
                 }.value
                 self.preview = preview
@@ -334,6 +338,14 @@ public struct DevelopView: View {
                     slider("Top", value: $settings.cropTop, range: 0...40)
                     slider("Right", value: $settings.cropRight, range: 0...40)
                     slider("Bottom", value: $settings.cropBottom, range: 0...40)
+                    Picker("Rotate", selection: $settings.rotation) {
+                        Text("0°").tag(0)
+                        Text("90°").tag(1)
+                        Text("180°").tag(2)
+                        Text("270°").tag(3)
+                    }
+                    .accessibilityIdentifier("rotation")
+                    Toggle("Flip", isOn: $settings.flip)
                 }
             }
             .padding(20)
@@ -394,7 +406,9 @@ public struct DevelopView: View {
                     cropLeft: values.cropLeft,
                     cropTop: values.cropTop,
                     cropRight: values.cropRight,
-                    cropBottom: values.cropBottom
+                    cropBottom: values.cropBottom,
+                    rotation: UInt32(values.rotation),
+                    flip: values.flip
                 )
             }.value
             guard let data else { return }

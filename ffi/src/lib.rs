@@ -428,6 +428,8 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0,
+            false,
         )
         .unwrap();
         let sharp = develop_tiff(
@@ -452,6 +454,8 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0,
+            false,
         )
         .unwrap();
         let a = decode_rgb(&plain).unwrap().pixels;
@@ -619,6 +623,8 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0,
+            false,
         )
         .unwrap();
         let inverted = develop_preview(
@@ -642,12 +648,33 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0,
+            false,
         )
         .unwrap();
         let light = &positive.rgba[0..4];
         let dark = &inverted.rgba[0..4];
         assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
         assert!(light[0] > dark[0] + 60, "{light:?} vs {dark:?}");
+    }
+
+    #[test]
+    fn rotation_turns_a_wide_frame() {
+        // Coordinates are one-based rows, so the bottom row reads y = 2.
+        let pixels: Vec<[f32; 3]> = (0..6)
+            .map(|index| [(index % 3) as f32, (index / 3 + 1) as f32, 0.0])
+            .collect();
+        let (rotated, width, height) = rotate_flip(pixels.clone(), 3, 2, 1, false);
+        assert_eq!((width, height), (2, 3), "the turn kept the wrong size");
+        assert_eq!(rotated[0], [0.0, 2.0, 0.0]);
+        let (flipped, width, height) = rotate_flip(pixels.clone(), 3, 2, 1, true);
+        assert_eq!((width, height), (2, 3));
+        assert_eq!(flipped[0], [0.0, 1.0, 0.0], "the flip kept row order");
+        assert_eq!(flipped[1], [0.0, 2.0, 0.0]);
+        let (zero, zero_width, zero_height) = rotate_flip(pixels.clone(), 3, 2, 0, false);
+        let (four, four_width, four_height) = rotate_flip(pixels, 3, 2, 4, false);
+        assert_eq!((four_width, four_height), (zero_width, zero_height));
+        assert_eq!(four, zero, "a full turn is not the identity");
     }
 
     #[test]
@@ -899,6 +926,8 @@ pub fn develop_preview(
     crop_top: f32,
     crop_right: f32,
     crop_bottom: f32,
+    rotation: u32,
+    flip: bool,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -970,6 +999,7 @@ pub fn develop_preview(
         crop_right,
         crop_bottom,
     );
+    let (converted, width, height) = rotate_flip(converted, width, height, rotation, flip);
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -1461,6 +1491,48 @@ fn crop_pixels(
     (cropped, x1 - x0, y1 - y0)
 }
 
+/// Rotate a row-major frame by quarter turns and optionally mirror it.
+///
+/// The pixels are returned with the dimensions that match `rotation`:
+/// a quarter turn swaps the width and height, and the others keep them.
+/// An empty frame comes back unchanged.
+fn rotate_flip(
+    pixels: Vec<[f32; 3]>,
+    width: u32,
+    height: u32,
+    rotation: u32,
+    flip: bool,
+) -> (Vec<[f32; 3]>, u32, u32) {
+    if pixels.is_empty() {
+        return (pixels, width, height);
+    }
+    let turns = rotation % 4;
+    let (new_width, new_height) = if turns == 1 || turns == 3 {
+        (height, width)
+    } else {
+        (width, height)
+    };
+    let src = |x: u32, y: u32| pixels[(y * width + x) as usize];
+    let mut rotated = Vec::with_capacity(pixels.len());
+    for cy in 0..new_height {
+        let mut row = Vec::with_capacity(new_width as usize);
+        for cx in 0..new_width {
+            let pixel = match turns {
+                1 => src(cy, height - 1 - cx),
+                2 => src(width - 1 - cx, height - 1 - cy),
+                3 => src(width - 1 - cy, cx),
+                _ => src(cx, cy),
+            };
+            row.push(pixel);
+        }
+        if flip {
+            row.reverse();
+        }
+        rotated.extend_from_slice(&row);
+    }
+    (rotated, new_width, new_height)
+}
+
 /// Inverts and develops an encoded image into a 16-bit TIFF with a profile.
 #[uniffi::export]
 #[allow(clippy::too_many_arguments)]
@@ -1486,6 +1558,8 @@ pub fn develop_tiff(
     crop_top: f32,
     crop_right: f32,
     crop_bottom: f32,
+    rotation: u32,
+    flip: bool,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1563,5 +1637,6 @@ pub fn develop_tiff(
         crop_right,
         crop_bottom,
     );
+    let (converted, width, height) = rotate_flip(converted, width, height, rotation, flip);
     export_samples(&converted, width, height, options).map_err(failed)
 }

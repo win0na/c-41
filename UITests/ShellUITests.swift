@@ -50,6 +50,10 @@ final class ShellUITests: XCTestCase {
             app.sliders["Left"].waitForExistence(timeout: 5),
             "the crop inspector did not appear"
         )
+        XCTAssertTrue(
+            app.descendants(matching: .any)["rotation"].waitForExistence(timeout: 5),
+            "the crop inspector lost the rotate picker"
+        )
         app.buttons["Colour"].firstMatch.tap()
         app.buttons["Export TIFF"].firstMatch.tap()
         XCTAssertTrue(
