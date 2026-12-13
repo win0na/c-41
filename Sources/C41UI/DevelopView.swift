@@ -249,11 +249,13 @@ public struct DevelopView: View {
                         slider("Green mix", value: $settings.mixGreen, range: 0...100)
                     }
                     Picker("Soft proof", selection: $settings.proof) {
+                        // The label is the menu title; the identifier is for tests.
                         Text("Off").tag(EngineProof.none)
                         Text("sRGB").tag(EngineProof.srgb)
                         Text("Adobe RGB").tag(EngineProof.adobeRgb)
                         Text("ProPhoto").tag(EngineProof.proPhoto)
                     }
+                    .accessibilityIdentifier("softProof")
                 case .detail:
                     Text("Film")
                         .font(.headline)

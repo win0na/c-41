@@ -33,7 +33,7 @@ final class ShellUITests: XCTestCase {
             app.switches["Monochrome"].waitForExistence(timeout: 5),
             "the monochrome toggle did not appear"
         )
-        let proof = app.descendants(matching: .any)["Soft proof"]
+        let proof = app.descendants(matching: .any)["softProof"]
         XCTAssertTrue(
             proof.waitForExistence(timeout: 5),
             "the proof picker did not appear"
