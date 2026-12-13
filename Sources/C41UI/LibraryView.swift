@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 public struct LibraryView: View {
     @State private var catalog: Catalog?
     @State private var items: [ScanRecord] = []
+    @State private var stacks: [ScanStack] = []
     @State private var isImporting = false
     @State private var message: String?
     @State private var opened: ScanRecord?
@@ -28,15 +29,27 @@ public struct LibraryView: View {
                     }
                 } else {
                     List {
-                        ForEach(items) { item in
-                            Button {
-                                opened = item
-                            } label: {
-                                Label(item.name, systemImage: "photo")
-                                    .accessibilityHint(Self.imported(item.importedAt))
+                        ForEach(stacks) { stack in
+                            Section {
+                                ForEach(stack.scans) { item in
+                                    Button {
+                                        opened = item
+                                    } label: {
+                                        Label(item.name, systemImage: "photo")
+                                            .accessibilityHint(Self.imported(item.importedAt))
+                                    }
+                                }
+                                .onDelete { offsets in
+                                    delete(offsets, in: stack)
+                                }
+                            } header: {
+                                Text(
+                                    stack.scans.count == 1
+                                        ? "1 frame"
+                                        : "\(stack.scans.count) frames"
+                                )
                             }
                         }
-                        .onDelete(perform: delete)
                     }
                 }
             }
@@ -86,6 +99,7 @@ public struct LibraryView: View {
             let catalog = try catalog ?? Catalog(url: catalogURL())
             self.catalog = catalog
             items = query.isEmpty ? try catalog.items() : try catalog.search(query)
+            stacks = Self.grouped(items)
         } catch {
             message = error.localizedDescription
         }
@@ -141,16 +155,28 @@ public struct LibraryView: View {
         }
     }
 
-    private func delete(at offsets: IndexSet) {
+    private func delete(_ offsets: IndexSet, in stack: ScanStack) {
         guard let catalog else { return }
         for offset in offsets {
             do {
-                try catalog.remove(id: items[offset].id)
+                try catalog.remove(id: stack.scans[offset].id)
             } catch {
                 message = error.localizedDescription
             }
         }
         load()
+    }
+
+    private static func grouped(_ scans: [ScanRecord]) -> [ScanStack] {
+        var order: [String] = []
+        var groups: [String: [ScanRecord]] = [:]
+        for scan in scans {
+            if groups[scan.stack] == nil {
+                order.append(scan.stack)
+            }
+            groups[scan.stack, default: []].append(scan)
+        }
+        return order.map { ScanStack(id: $0, scans: groups[$0] ?? []) }
     }
 
     private static func imported(_ date: Date) -> String {
