@@ -110,6 +110,19 @@ jobs:
       - name: Generate the project
         if: needs.changes.outputs.simulator == 'true'
         run: xcodegen generate --spec project.yml
+      - name: Build for testing
+        if: needs.changes.outputs.simulator == 'true'
+        run: |
+          set -o pipefail
+          /usr/bin/time -p xcodebuild build-for-testing \
+            -scheme c41 \
+            -destination 'generic/platform=iOS Simulator' \
+            -parallel-testing-enabled NO \
+            ENABLE_MODULE_VERIFIER=NO \
+            ONLY_ACTIVE_ARCH=YES \
+            ARCHS=arm64 \
+            -showBuildTimingSummary \
+            | tee xcodebuild.log
       - name: Start the iPad
         if: needs.changes.outputs.simulator == 'true'
         run: |
@@ -126,27 +139,23 @@ jobs:
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
           /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
             2>&1 | tee boot.log
-          /usr/bin/time -p xcrun simctl shutdown "$UDID" \
-            2>&1 | tee -a boot.log
-          /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
-            2>&1 | tee -a boot.log
-      - name: Build and test
+      - name: Run the UI tests
         if: needs.changes.outputs.simulator == 'true'
         run: |
           set -o pipefail
-          /usr/bin/time -p xcodebuild test \
-            -scheme c41 \
+          XCTESTRUN=$(find ~/Library/Developer/Xcode/DerivedData -name '*.xctestrun' -print -quit)
+          echo "using $XCTESTRUN"
+          /usr/bin/time -p xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
             -destination "id=$SIM_UDID" \
+            -only-testing:C41UITests \
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             -parallel-testing-enabled NO \
-            ENABLE_MODULE_VERIFIER=NO \
-            -only-testing:C41UITests \
             -collect-test-diagnostics never \
             -enableCodeCoverage NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
-            -showBuildTimingSummary \
-            | tee xcodebuild.log
+            | tee -a xcodebuild.log
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
