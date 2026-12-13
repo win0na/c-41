@@ -1,0 +1,166 @@
+#if canImport(SwiftUI)
+import SwiftUI
+
+struct DevelopSettings {
+    var inversion = true
+    var exposure = 0.0
+    var contrast = 0.0
+    var saturation = 0.0
+}
+
+public struct DevelopView: View {
+    @State private var settings = DevelopSettings()
+    @State private var frame = 0
+
+    public init() {}
+
+    public var body: some View {
+        NavigationStack {
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    canvas
+                    Divider()
+                    filmstrip
+                }
+                Divider()
+                inspector
+                    .frame(width: 300)
+            }
+            .background(Theme.canvas)
+            .navigationTitle("Develop")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var canvas: some View {
+        ZStack {
+            Theme.canvas
+            RoundedRectangle(cornerRadius: 6)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(white: 0.14),
+                            Color(white: 0.38),
+                            Color(white: 0.66),
+                            Color(white: 0.92),
+                        ],
+                        startPoint: .bottomTrailing,
+                        endPoint: .topLeading
+                    )
+                )
+                .overlay(alignment: .bottomLeading) {
+                    Text("Sample scan")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.9))
+                        .padding(10)
+                }
+                .padding(24)
+        }
+        .overlay(alignment: .top) {
+            toolStrip.padding(.top, 14)
+        }
+    }
+
+    private var toolStrip: some View {
+        HStack(spacing: 4) {
+            tool("Invert", systemImage: "circle.lefthalf.filled")
+            tool("Tone", systemImage: "slider.horizontal.3")
+            tool("Colour", systemImage: "droplet")
+            tool("Detail", systemImage: "wand.and.rays")
+            tool("Crop", systemImage: "crop")
+        }
+        .padding(6)
+        .background(.regularMaterial, in: Capsule())
+    }
+
+    private func tool(_ title: String, systemImage: String) -> some View {
+        Button {
+        } label: {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .frame(width: 36, height: 30)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
+    private var filmstrip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(0..<3, id: \.self) { index in
+                    Button {
+                        frame = index
+                    } label: {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(Color(white: 0.22 + Double(index) * 0.12))
+                            .frame(width: 76, height: 50)
+                            .overlay {
+                                Text("\(index + 1)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.white.opacity(0.8))
+                            }
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 4)
+                                    .strokeBorder(
+                                        index == frame ? Theme.accent : .clear,
+                                        lineWidth: 2
+                                    )
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Frame \(index + 1)")
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+        }
+        .background(Color.black.opacity(0.25))
+    }
+
+    private var inspector: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Toggle("Invert negative", isOn: $settings.inversion)
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Tone")
+                        .font(.headline)
+                    slider("Exposure", value: $settings.exposure, range: -5...5)
+                    slider("Contrast", value: $settings.contrast, range: -100...100)
+                }
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Colour")
+                        .font(.headline)
+                    slider("Saturation", value: $settings.saturation, range: -100...100)
+                }
+            }
+            .padding(20)
+        }
+        .background(Color(white: 0.11))
+    }
+
+    private func slider(
+        _ title: String,
+        value: Binding<Double>,
+        range: ClosedRange<Double>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(value.wrappedValue, format: .number.precision(.fractionLength(1)))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            Slider(value: value, in: range)
+                .accessibilityLabel(title)
+        }
+    }
+}
+
+#Preview {
+    DevelopView()
+}
+#endif

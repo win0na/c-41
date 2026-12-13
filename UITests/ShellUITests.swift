@@ -5,7 +5,7 @@ final class ShellUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testEmptyStates() throws {
+    func testTabs() throws {
         let app = XCUIApplication()
         app.launch()
 
@@ -13,19 +13,26 @@ final class ShellUITests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 15), "the tab bar did not appear")
         capture(app, named: "01-library")
 
+        app.buttons["Develop"].firstMatch.tap()
+        XCTAssertTrue(
+            app.staticTexts["Exposure"].waitForExistence(timeout: 5),
+            "the develop inspector did not appear"
+        )
+        capture(app, named: "02-develop")
+
         app.buttons["Print"].firstMatch.tap()
         XCTAssertTrue(
             app.staticTexts["No Contact Sheets"].waitForExistence(timeout: 5),
             "the print empty state did not appear"
         )
-        capture(app, named: "02-print")
+        capture(app, named: "03-print")
 
         app.buttons["Settings"].firstMatch.tap()
         XCTAssertTrue(
             app.staticTexts["About"].waitForExistence(timeout: 5),
             "the about section did not appear"
         )
-        capture(app, named: "03-settings")
+        capture(app, named: "04-settings")
     }
 
     private func capture(_ app: XCUIApplication, named name: String) {

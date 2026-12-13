@@ -9,6 +9,9 @@ public struct RootView: View {
             Tab("Library", systemImage: "square.grid.2x2") {
                 LibraryView()
             }
+            Tab("Develop", systemImage: "camera.filters") {
+                DevelopView()
+            }
             Tab("Print", systemImage: "printer") {
                 PrintView()
             }
