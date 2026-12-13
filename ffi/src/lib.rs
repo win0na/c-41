@@ -426,6 +426,30 @@ mod tests {
     }
 
     #[test]
+    fn proofing_a_saturated_green_changes_it() {
+        let green = [0.0f32, 1.0, 0.0];
+        assert_eq!(apply_proof(vec![green], ProofChoice::None), vec![green]);
+        // Adobe RGB and ProPhoto are wider than sRGB, so an in-gamut green
+        // round-trips. Only content the proof space cannot hold moves.
+        let inside = apply_proof(vec![green], ProofChoice::AdobeRgb)[0];
+        assert!(inside.iter().all(|v| (0.0..=1.0).contains(v)), "{inside:?}");
+        let drift: f32 = (0..3)
+            .map(|i| (inside[i] - green[i]).abs())
+            .fold(0.0, f32::max);
+        assert!(drift < 1e-3, "{inside:?}");
+        let hot = [0.0f32, 1.4, 0.0];
+        let clipped = apply_proof(vec![hot], ProofChoice::AdobeRgb)[0];
+        let shift: f32 = (0..3)
+            .map(|i| (clipped[i] - hot[i]).abs())
+            .fold(0.0, f32::max);
+        assert!(shift > 1e-3, "{clipped:?}");
+        assert!(
+            clipped.iter().all(|v| (0.0..=1.0).contains(v)),
+            "{clipped:?}"
+        );
+    }
+
+    #[test]
     fn noise_reduction_smooths_chroma() {
         let (width, height) = (8usize, 8usize);
         let mut pixels = vec![[0.5f32; 3]; width * height];
@@ -534,10 +558,26 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            ProofChoice::None,
         )
         .unwrap();
         let inverted = develop_preview(
-            scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            scan,
+            0.0,
+            0.0,
+            0.0,
+            false,
+            true,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            ProofChoice::None,
         )
         .unwrap();
         let light = &positive.rgba[0..4];
@@ -729,6 +769,25 @@ impl From<ProfileChoice> for Profile {
     }
 }
 
+/// The output space the preview is soft proofed against.
+#[derive(uniffi::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProofChoice {
+    None,
+    Srgb,
+    AdobeRgb,
+    ProPhoto,
+}
+
+impl From<ProofChoice> for Profile {
+    fn from(choice: ProofChoice) -> Self {
+        match choice {
+            ProofChoice::None | ProofChoice::Srgb => Profile::Srgb,
+            ProofChoice::AdobeRgb => Profile::AdobeRgb,
+            ProofChoice::ProPhoto => Profile::ProPhoto,
+        }
+    }
+}
+
 /// An RGBA8 image the app can draw.
 #[derive(Debug, uniffi::Record)]
 pub struct Preview {
@@ -757,6 +816,7 @@ pub fn develop_preview(
     curve: f32,
     mix_red: f32,
     mix_green: f32,
+    proof: ProofChoice,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -818,6 +878,7 @@ pub fn develop_preview(
     );
     let converted = add_curve(converted, curve);
     let converted = apply_mixer(converted, mix_red, mix_green);
+    let converted = apply_proof(converted, proof);
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -1181,6 +1242,27 @@ fn apply_mixer(pixels: Vec<[f32; 3]>, red: f32, green: f32) -> Vec<[f32; 3]> {
         .map(|pixel| {
             let luma = r * pixel[0] + g * pixel[1] + b * pixel[2];
             [luma; 3]
+        })
+        .collect()
+}
+
+/// Soft proof linear pixels through an output space and back to sRGB.
+///
+/// The forward transform clips what the proof space cannot hold, so highlight
+/// and wide-gamut overshoot land where the output medium would put them.
+fn apply_proof(pixels: Vec<[f32; 3]>, proof: ProofChoice) -> Vec<[f32; 3]> {
+    if proof == ProofChoice::None {
+        return pixels;
+    }
+    let target = Profile::from(proof).named().rgb_space();
+    let srgb = NamedSpace::Srgb.rgb_space();
+    let forward = srgb.to_space(&target);
+    let back = target.to_space(&srgb);
+    pixels
+        .into_iter()
+        .map(|pixel| {
+            let clipped = forward.apply_f32(pixel).map(|value| value.clamp(0.0, 1.0));
+            back.apply_f32(clipped).map(|value| value.clamp(0.0, 1.0))
         })
         .collect()
 }

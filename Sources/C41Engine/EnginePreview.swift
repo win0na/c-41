@@ -40,6 +40,25 @@ public struct EngineDustSpot: Sendable, Equatable {
     public let strength: Float
 }
 
+/// The output space the preview is soft proofed against.
+public enum EngineProof: Equatable, Sendable {
+    case none
+    case srgb
+    case adobeRgb
+    case proPhoto
+}
+
+extension EngineProof {
+    fileprivate var ffi: ProofChoice {
+        switch self {
+        case .none: .none
+        case .srgb: .srgb
+        case .adobeRgb: .adobeRgb
+        case .proPhoto: .proPhoto
+        }
+    }
+}
+
 public enum EngineDevelop {
     /// Inverts and develops an encoded scan into sRGB pixels.
     public static func preview(
@@ -56,6 +75,7 @@ public enum EngineDevelop {
         halation: Double,
         noise: Double,
         curve: Double,
+        proof: EngineProof = .none,
         mixRed: Double,
         mixGreen: Double
     ) throws -> EnginePreview {
@@ -74,7 +94,8 @@ public enum EngineDevelop {
             noise: Float(noise),
             curve: Float(curve),
             mixRed: Float(mixRed),
-            mixGreen: Float(mixGreen)
+            mixGreen: Float(mixGreen),
+            proof: proof.ffi
         )
         return EnginePreview(
             width: Int(preview.width),

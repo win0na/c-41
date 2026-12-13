@@ -39,6 +39,7 @@ struct DevelopSettings: Equatable {
     var monochrome = false
     var mixRed = 0.0
     var mixGreen = 0.0
+    var proof = EngineProof.none
 }
 
 public struct DevelopView: View {
@@ -118,6 +119,7 @@ public struct DevelopView: View {
                         halation: values.halation,
                         noise: values.noise,
                         curve: values.curve,
+                        proof: values.proof,
                         mixRed: values.mixRed,
                         mixGreen: values.mixGreen
                     )
@@ -231,6 +233,12 @@ public struct DevelopView: View {
                     if settings.monochrome {
                         slider("Red mix", value: $settings.mixRed, range: 0...100)
                         slider("Green mix", value: $settings.mixGreen, range: 0...100)
+                    }
+                    Picker("Soft proof", selection: $settings.proof) {
+                        Text("Off").tag(EngineProof.none)
+                        Text("sRGB").tag(EngineProof.srgb)
+                        Text("Adobe RGB").tag(EngineProof.adobeRgb)
+                        Text("ProPhoto").tag(EngineProof.proPhoto)
                     }
                 case .detail:
                     Text("Film")
