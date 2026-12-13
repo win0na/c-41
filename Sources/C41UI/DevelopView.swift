@@ -96,7 +96,8 @@ public struct DevelopView: View {
                         exposure: values.exposure,
                         contrast: values.contrast,
                         saturation: values.saturation,
-                        monochrome: false
+                        monochrome: false,
+                        invert: values.inversion
                     )
                 }.value
                 image = preview?.makeImage()
@@ -245,7 +246,8 @@ public struct DevelopView: View {
                     exposure: values.exposure,
                     contrast: values.contrast,
                     saturation: values.saturation,
-                    monochrome: false
+                    monochrome: false,
+                    invert: values.inversion
                 )
             }.value
             guard let data else { return }

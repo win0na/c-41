@@ -245,12 +245,12 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
-RustBuffer uniffi_c41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_c41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, int8_t invert, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
-RustBuffer uniffi_c41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_c41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_ALLOC

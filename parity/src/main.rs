@@ -595,8 +595,16 @@ fn export(args: &[String]) -> Result<bool, String> {
     let app_input = dir.join("app-input.png");
     write_fixture(&app_input)?;
     let scan = std::fs::read(&app_input).map_err(|e| format!("{}: {e}", app_input.display()))?;
-    let tiff = c41_ffi::develop_tiff(scan, 0.0, 0.0, 0.0, false, c41_ffi::ProfileChoice::Srgb)
-        .map_err(|error| error.to_string())?;
+    let tiff = c41_ffi::develop_tiff(
+        scan,
+        0.0,
+        0.0,
+        0.0,
+        false,
+        c41_ffi::ProfileChoice::Srgb,
+        true,
+    )
+    .map_err(|error| error.to_string())?;
     let app_path = dir.join("app-output.tiff");
     std::fs::write(&app_path, &tiff).map_err(|e| format!("{}: {e}", app_path.display()))?;
     let decoded = c41_ffi::decode_rgb(

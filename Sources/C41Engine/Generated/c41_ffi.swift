@@ -828,7 +828,7 @@ public func FfiConverterTypeProfileChoice_lift(_ buf: RustBuffer) throws -> Prof
 /**
  * Inverts and develops an encoded image into sRGB RGBA8.
  */
-public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool)throws  -> Preview  {
+public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, invert: Bool)throws  -> Preview  {
     return try  FfiConverterTypePreview_lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_preview(
@@ -836,14 +836,15 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
         FfiConverterFloat.lower(exposure),
         FfiConverterFloat.lower(contrast),
         FfiConverterFloat.lower(saturation),
-        FfiConverterBool.lower(monochrome),uniffiCallStatus
+        FfiConverterBool.lower(monochrome),
+        FfiConverterBool.lower(invert),uniffiCallStatus
     )
 })
 }
 /**
  * Inverts and develops an encoded image into a 16-bit TIFF with a profile.
  */
-public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice)throws  -> Data  {
+public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_c41_ffi_fn_func_develop_tiff(
@@ -852,7 +853,8 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
         FfiConverterFloat.lower(contrast),
         FfiConverterFloat.lower(saturation),
         FfiConverterBool.lower(monochrome),
-        FfiConverterTypeProfileChoice_lower(profile),uniffiCallStatus
+        FfiConverterTypeProfileChoice_lower(profile),
+        FfiConverterBool.lower(invert),uniffiCallStatus
     )
 })
 }
@@ -872,10 +874,10 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_preview() != 8352) {
+    if (uniffi_c41_ffi_checksum_func_develop_preview() != 22268) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 25840) {
+    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 37409) {
         return InitializationResult.apiChecksumMismatch
     }
 

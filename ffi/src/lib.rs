@@ -360,6 +360,38 @@ mod tests {
     }
 
     #[test]
+    fn a_positive_scan_is_not_inverted() {
+        let scan = include_bytes!("../tests/fixtures/ramp.png").to_vec();
+        let positive = develop_preview(scan.clone(), 0.0, 0.0, 0.0, false, false).unwrap();
+        let inverted = develop_preview(scan, 0.0, 0.0, 0.0, false, true).unwrap();
+        let light = &positive.rgba[0..4];
+        let dark = &inverted.rgba[0..4];
+        assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
+        assert!(light[0] > dark[0] + 60, "{light:?} vs {dark:?}");
+    }
+
+    #[test]
+    fn a_positive_ramp_keeps_its_order() {
+        let pixels = vec![[0.25f32, 0.5, 0.75]; 4];
+        let tiff = export_samples(
+            &pixels,
+            2,
+            2,
+            ExportOptions {
+                encoding: Encoding::Linear,
+                profile: Profile::Srgb,
+                neutral: None,
+                exposure: 0.0,
+                contrast: 0.0,
+                saturation: 0.0,
+            },
+        )
+        .unwrap();
+        let pixel = decode_rgb(&tiff).unwrap().pixels[0];
+        assert!(pixel[0] < pixel[1] && pixel[1] < pixel[2], "{pixel:?}");
+    }
+
+    #[test]
     fn exposure_scales_linear_light() {
         let pixels = vec![[0.5f32, 0.25, 0.1]; 4];
         let plain = export_samples(
@@ -538,6 +570,7 @@ pub fn develop_preview(
     contrast: f32,
     saturation: f32,
     monochrome: bool,
+    invert: bool,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -560,13 +593,17 @@ pub fn develop_preview(
         contrast,
         saturation,
     };
-    let converted = convert_scan(
-        &decoded.pixels,
-        &analysis,
-        &params,
-        options.encoding,
-        options.neutral,
-    );
+    let converted = if invert {
+        convert_scan(
+            &decoded.pixels,
+            &analysis,
+            &params,
+            options.encoding,
+            options.neutral,
+        )
+    } else {
+        decoded.pixels.clone()
+    };
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -603,6 +640,7 @@ pub fn develop_tiff(
     saturation: f32,
     monochrome: bool,
     profile: ProfileChoice,
+    invert: bool,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -625,12 +663,16 @@ pub fn develop_tiff(
         contrast,
         saturation,
     };
-    let converted = convert_scan(
-        &decoded.pixels,
-        &analysis,
-        &params,
-        options.encoding,
-        options.neutral,
-    );
+    let converted = if invert {
+        convert_scan(
+            &decoded.pixels,
+            &analysis,
+            &params,
+            options.encoding,
+            options.neutral,
+        )
+    } else {
+        decoded.pixels.clone()
+    };
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }
