@@ -124,49 +124,30 @@ jobs:
           raise SystemExit("no iPad Pro 13-inch (M5) device")
           ')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
-          echo "booting $UDID"
-          nohup /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
-            > boot.log 2>&1 &
-          echo "boot started in the background"
-      - name: Build for testing
+          echo "using $UDID"
+      - name: Build and test
         if: needs.changes.outputs.simulator == 'true'
         run: |
           set -o pipefail
           nohup /usr/bin/time -p xcrun simctl bootstatus "$SIM_UDID" -b \
             > boot.log 2>&1 &
-          /usr/bin/time -p xcodebuild build-for-testing \
+          /usr/bin/time -p xcodebuild test \
             -scheme c41 \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination "id=$SIM_UDID" \
             -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             -parallel-testing-enabled NO \
             ENABLE_MODULE_VERIFIER=NO \
             ONLY_ACTIVE_ARCH=YES \
             ARCHS=arm64 \
-            -showBuildTimingSummary \
-            | tee xcodebuild.log
-          wait
-      - name: Wait for the iPad
-        if: needs.changes.outputs.simulator == 'true'
-        run: |
-          /usr/bin/time -p xcrun simctl bootstatus "$SIM_UDID" -b \
-            2>&1 | tee -a boot.log
-      - name: Run the UI tests
-        if: needs.changes.outputs.simulator == 'true'
-        run: |
-          set -o pipefail
-          XCTESTRUN=$(find "$RUNNER_TEMP/dd/Build/Products" -maxdepth 1 -name '*.xctestrun' -print -quit)
-          echo "using $XCTESTRUN"
-          /usr/bin/time -p xcodebuild test-without-building \
-            -xctestrun "$XCTESTRUN" \
-            -destination "id=$SIM_UDID" \
             -only-testing:C41UITests \
-            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
-            -parallel-testing-enabled NO \
             -collect-test-diagnostics never \
             -enableCodeCoverage NO \
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
-            | tee -a xcodebuild.log
+            -showBuildTimingSummary \
+            | tee xcodebuild.log
+          wait
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
