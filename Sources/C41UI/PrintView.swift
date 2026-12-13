@@ -142,6 +142,10 @@ public struct PrintView: View {
                 .padding(10)
                 .environment(\.colorScheme, .light)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                "Contact sheet preview, \(grid.columns) by \(grid.rows) frames"
+            )
     }
 
     private var summary: some View {

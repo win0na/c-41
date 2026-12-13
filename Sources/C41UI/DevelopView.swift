@@ -206,6 +206,7 @@ public struct DevelopView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.rawValue)
+                .accessibilityAddTraits(tool == item ? [.isSelected] : [])
             }
         }
         .padding(6)
@@ -237,6 +238,7 @@ public struct DevelopView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Frame \(index + 1)")
+                    .accessibilityAddTraits(index == frame ? [.isSelected] : [])
                 }
             }
             .padding(.horizontal, 14)
