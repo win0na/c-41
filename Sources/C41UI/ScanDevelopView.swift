@@ -22,10 +22,9 @@ struct ScanDevelopView: View {
                     metadata: metadata,
                     showsDone: true,
                     onSave: { metadata in
-                    guard let url else { return }
-                    try? ScanSidecar.write(metadata, beside: url)
-                    onSaved?(metadata)
-                }
+                        try? ScanSidecar.write(metadata, beside: url)
+                        onSaved?(metadata)
+                    }
                 )
             } else if let error {
                 ContentUnavailableView(
