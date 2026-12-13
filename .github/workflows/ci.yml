@@ -142,7 +142,15 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 180 \
             -showBuildTimingSummary \
-            | tee xcodebuild.log
+            > probe-run.log 2>&1 &
+          XPID=$!
+          sleep 45
+          ps -Ao pid,ppid,stat,etime,pcpu,pmem,command > ps-45s.txt || true
+          sample "$XPID" 3 -file sample.txt || true
+          wait "$XPID"
+          RC=$?
+          tee xcodebuild.log < probe-run.log
+          exit "$RC"
       - name: Export screenshots
         if: always() && needs.changes.outputs.simulator == 'true'
         run: |
@@ -158,7 +166,8 @@ jobs:
           path: |
             screenshots
             xcodebuild.log
-
+            sample.txt
+            ps-45s.txt
             boot.log
           compression-level: 0
           retention-days: 14
