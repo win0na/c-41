@@ -1,5 +1,6 @@
 #if canImport(SwiftUI)
 import C41Engine
+import C41Library
 import SwiftUI
 
 enum DevelopTool: String, CaseIterable, Identifiable {
@@ -33,6 +34,7 @@ public struct DevelopView: View {
     @Environment(\.dismiss) private var dismiss
     private let scan: Data
     private let caption: String
+    private let metadata: ScanMetadata
     private let showsDone: Bool
     @State private var settings = DevelopSettings()
     @State private var frame = 0
@@ -43,10 +45,12 @@ public struct DevelopView: View {
     public init(
         scan: Data? = nil,
         caption: String = "Sample scan",
+        metadata: ScanMetadata = ScanMetadata(),
         showsDone: Bool = false
     ) {
         self.scan = scan ?? SampleScan.data
         self.caption = caption
+        self.metadata = metadata
         self.showsDone = showsDone
     }
 
@@ -191,7 +195,28 @@ public struct DevelopView: View {
                     Text("Colour")
                         .font(.headline)
                     slider("Saturation", value: $settings.saturation, range: -100...100)
-                case .detail, .crop:
+                case .detail:
+                    Text("Film")
+                        .font(.headline)
+                    if metadata == ScanMetadata() {
+                        Text("No sidecar fields.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        if !metadata.filmStock.isEmpty {
+                            labeled("Stock", metadata.filmStock)
+                        }
+                        if let iso = metadata.iso {
+                            labeled("ISO", "\(iso)")
+                        }
+                        if !metadata.camera.isEmpty {
+                            labeled("Camera", metadata.camera)
+                        }
+                        if !metadata.notes.isEmpty {
+                            Text(metadata.notes)
+                                .font(.subheadline)
+                        }
+                    }
+                case .crop:
                     Text(tool.rawValue)
                         .font(.headline)
                     Text("Controls arrive with the engine.")
@@ -227,6 +252,18 @@ public struct DevelopView: View {
             try? data.write(to: url)
             exported = true
         }
+    }
+
+    private func labeled(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Text(value)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+        }
+        .font(.subheadline)
     }
 
     private func slider(

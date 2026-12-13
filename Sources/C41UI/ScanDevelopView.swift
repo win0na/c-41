@@ -7,12 +7,18 @@ struct ScanDevelopView: View {
     let item: ScanRecord
 
     @State private var scan: Data?
+    @State private var metadata = ScanMetadata()
     @State private var error: String?
 
     var body: some View {
         Group {
             if let scan {
-                DevelopView(scan: scan, caption: item.name, showsDone: true)
+                DevelopView(
+                    scan: scan,
+                    caption: item.name,
+                    metadata: metadata,
+                    showsDone: true
+                )
             } else if let error {
                 ContentUnavailableView(
                     "Cannot Open Scan",
@@ -41,6 +47,7 @@ struct ScanDevelopView: View {
                     url.stopAccessingSecurityScopedResource()
                 }
             }
+            metadata = (try? ScanSidecar.read(beside: url)) ?? ScanMetadata()
             scan = try Data(contentsOf: url)
         } catch {
             self.error = error.localizedDescription
