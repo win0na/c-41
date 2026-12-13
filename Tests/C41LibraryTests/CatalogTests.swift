@@ -6,14 +6,14 @@ import Testing
 @Test func listsNewestFirst() throws {
     let catalog = try Catalog()
     try catalog.add(
-        LibraryItem(
+        ScanRecord(
             name: "a.tif",
             bookmark: Data([1]),
             importedAt: Date(timeIntervalSince1970: 1)
         )
     )
     try catalog.add(
-        LibraryItem(
+        ScanRecord(
             name: "b.tif",
             bookmark: Data([2]),
             importedAt: Date(timeIntervalSince1970: 2)
@@ -25,7 +25,7 @@ import Testing
 
 @Test func removesAnItem() throws {
     let catalog = try Catalog()
-    let item = LibraryItem(name: "a.tif", bookmark: Data([1]))
+    let item = ScanRecord(name: "a.tif", bookmark: Data([1]))
     try catalog.add(item)
 
     try catalog.remove(id: item.id)

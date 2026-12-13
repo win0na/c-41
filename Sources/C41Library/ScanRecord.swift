@@ -4,7 +4,7 @@ import Foundation
 ///
 /// The bookmark is the source of truth: the file stays where the photographer
 /// put it, and the catalog only remembers how to reach it.
-public struct LibraryItem: Codable, Identifiable, Equatable, Sendable {
+public struct ScanRecord: Codable, Identifiable, Equatable, Sendable {
     public var id: String
     public var name: String
     public var bookmark: Data

@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 public struct LibraryView: View {
     @State private var catalog: Catalog?
-    @State private var items: [LibraryItem] = []
+    @State private var items: [ScanRecord] = []
     @State private var isImporting = false
     @State private var message: String?
 
@@ -88,7 +88,7 @@ public struct LibraryView: View {
             do {
                 let bookmark = try url.bookmarkData()
                 try catalog.add(
-                    LibraryItem(name: url.lastPathComponent, bookmark: bookmark)
+                    ScanRecord(name: url.lastPathComponent, bookmark: bookmark)
                 )
             } catch {
                 message = "\(url.lastPathComponent): \(error.localizedDescription)"

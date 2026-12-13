@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-extension LibraryItem: FetchableRecord, PersistableRecord {
-    public static var databaseTableName: String { "item" }
+extension ScanRecord: FetchableRecord, PersistableRecord {
+    public static var databaseTableName: String { "scan" }
 }
 
 /// The scan catalog.
@@ -27,7 +27,7 @@ public final class Catalog: Sendable {
     private func migrate() throws {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("create-item") { db in
-            try db.create(table: "item") { table in
+            try db.create(table: "scan") { table in
                 table.primaryKey("id", .text)
                 table.column("name", .text).notNull()
                 table.column("bookmark", .blob).notNull()
@@ -37,15 +37,15 @@ public final class Catalog: Sendable {
         try migrator.migrate(queue)
     }
 
-    public func add(_ item: LibraryItem) throws {
+    public func add(_ item: ScanRecord) throws {
         try queue.write { db in
             try item.insert(db)
         }
     }
 
-    public func items() throws -> [LibraryItem] {
+    public func items() throws -> [ScanRecord] {
         try queue.read { db in
-            try LibraryItem
+            try ScanRecord
                 .order(Column("importedAt").desc)
                 .fetchAll(db)
         }
@@ -53,7 +53,7 @@ public final class Catalog: Sendable {
 
     public func remove(id: String) throws {
         _ = try queue.write { db in
-            try LibraryItem.deleteOne(db, key: id)
+            try ScanRecord.deleteOne(db, key: id)
         }
     }
 }
