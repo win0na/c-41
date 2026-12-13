@@ -77,7 +77,11 @@ public enum EngineDevelop {
         curve: Double,
         proof: EngineProof = .none,
         mixRed: Double,
-        mixGreen: Double
+        mixGreen: Double,
+        cropLeft: Double,
+        cropTop: Double,
+        cropRight: Double,
+        cropBottom: Double
     ) throws -> EnginePreview {
         let preview = try developPreview(
             scan: scan,
@@ -95,7 +99,11 @@ public enum EngineDevelop {
             curve: Float(curve),
             mixRed: Float(mixRed),
             mixGreen: Float(mixGreen),
-            proof: proof.ffi
+            proof: proof.ffi,
+            cropLeft: Float(cropLeft),
+            cropTop: Float(cropTop),
+            cropRight: Float(cropRight),
+            cropBottom: Float(cropBottom)
         )
         return EnginePreview(
             width: Int(preview.width),
@@ -161,7 +169,11 @@ public enum EngineDevelop {
         curve: Double,
         mixRed: Double,
         mixGreen: Double,
-        outputSharpen: Double
+        outputSharpen: Double,
+        cropLeft: Double,
+        cropTop: Double,
+        cropRight: Double,
+        cropBottom: Double
     ) throws -> Data {
         try developTiff(
             scan: scan,
@@ -180,7 +192,11 @@ public enum EngineDevelop {
             curve: Float(curve),
             mixRed: Float(mixRed),
             mixGreen: Float(mixGreen),
-            outputSharpen: Float(outputSharpen)
+            outputSharpen: Float(outputSharpen),
+            cropLeft: Float(cropLeft),
+            cropTop: Float(cropTop),
+            cropRight: Float(cropRight),
+            cropBottom: Float(cropBottom)
         )
     }
 }

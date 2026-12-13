@@ -424,6 +424,10 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
         )
         .unwrap();
         let sharp = develop_tiff(
@@ -444,6 +448,10 @@ mod tests {
             0.0,
             0.0,
             100.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
         )
         .unwrap();
         let a = decode_rgb(&plain).unwrap().pixels;
@@ -607,6 +615,10 @@ mod tests {
             0.0,
             0.0,
             ProofChoice::None,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
         )
         .unwrap();
         let inverted = develop_preview(
@@ -626,12 +638,30 @@ mod tests {
             0.0,
             0.0,
             ProofChoice::None,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
         )
         .unwrap();
         let light = &positive.rgba[0..4];
         let dark = &inverted.rgba[0..4];
         assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
         assert!(light[0] > dark[0] + 60, "{light:?} vs {dark:?}");
+    }
+
+    #[test]
+    fn a_crop_keeps_the_asked_rectangle() {
+        let pixels: Vec<[f32; 3]> = (0..16)
+            .map(|index| [(index % 4) as f32, (index / 4) as f32, 0.0])
+            .collect();
+        let (cropped, width, height) = crop_pixels(pixels, 4, 4, 50.0, 0.0, 0.0, 50.0);
+        assert_eq!((width, height), (2, 2), "the crop kept the wrong size");
+        assert_eq!(cropped.len(), 4);
+        assert_eq!(cropped[0], [2.0, 0.0, 0.0]);
+        let (empty, width, height) = crop_pixels(Vec::new(), 4, 4, 0.0, 0.0, 0.0, 0.0);
+        assert!(empty.is_empty());
+        assert_eq!((width, height), (4, 4));
     }
 
     #[test]
@@ -865,6 +895,10 @@ pub fn develop_preview(
     mix_red: f32,
     mix_green: f32,
     proof: ProofChoice,
+    crop_left: f32,
+    crop_top: f32,
+    crop_right: f32,
+    crop_bottom: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -927,6 +961,15 @@ pub fn develop_preview(
     let converted = add_curve(converted, curve);
     let converted = apply_mixer(converted, mix_red, mix_green);
     let converted = apply_proof(converted, proof);
+    let (converted, width, height) = crop_pixels(
+        converted,
+        decoded.width,
+        decoded.height,
+        crop_left,
+        crop_top,
+        crop_right,
+        crop_bottom,
+    );
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let mut rgba = Vec::with_capacity(converted.len() * 4);
@@ -937,8 +980,8 @@ pub fn develop_preview(
         rgba.push(255);
     }
     Ok(Preview {
-        width: decoded.width,
-        height: decoded.height,
+        width,
+        height,
         rgba,
     })
 }
@@ -1385,6 +1428,39 @@ fn quantize8(value: f32) -> u8 {
     (value.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
+/// Crop a percentage off each edge of a row-major frame.
+///
+/// Each edge is a percentage of the full width or height, clamped to 0..40. A
+/// crop that would leave nothing to keep returns the frame unchanged.
+fn crop_pixels(
+    pixels: Vec<[f32; 3]>,
+    width: u32,
+    height: u32,
+    left: f32,
+    top: f32,
+    right: f32,
+    bottom: f32,
+) -> (Vec<[f32; 3]>, u32, u32) {
+    if pixels.len() < width as usize * height as usize {
+        return (pixels, width, height);
+    }
+    let percent = |edge: f32| edge.clamp(0.0, 40.0) / 100.0;
+    let x0 = (width as f32 * percent(left)).round() as u32;
+    let x1 = width - (width as f32 * percent(right)).round() as u32;
+    let y0 = (height as f32 * percent(top)).round() as u32;
+    let y1 = height - (height as f32 * percent(bottom)).round() as u32;
+    if x1 <= x0 || y1 <= y0 {
+        return (pixels, width, height);
+    }
+    let span = (x1 - x0) as usize;
+    let mut cropped = Vec::with_capacity(span * (y1 - y0) as usize);
+    for y in y0..y1 {
+        let start = (y * width + x0) as usize;
+        cropped.extend_from_slice(&pixels[start..start + span]);
+    }
+    (cropped, x1 - x0, y1 - y0)
+}
+
 /// Inverts and develops an encoded image into a 16-bit TIFF with a profile.
 #[uniffi::export]
 #[allow(clippy::too_many_arguments)]
@@ -1406,6 +1482,10 @@ pub fn develop_tiff(
     mix_red: f32,
     mix_green: f32,
     output_sharpen: f32,
+    crop_left: f32,
+    crop_top: f32,
+    crop_right: f32,
+    crop_bottom: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1474,5 +1554,14 @@ pub fn develop_tiff(
         output_sharpen,
         0.0,
     );
-    export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
+    let (converted, width, height) = crop_pixels(
+        converted,
+        decoded.width,
+        decoded.height,
+        crop_left,
+        crop_top,
+        crop_right,
+        crop_bottom,
+    );
+    export_samples(&converted, width, height, options).map_err(failed)
 }

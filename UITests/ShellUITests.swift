@@ -45,6 +45,12 @@ final class ShellUITests: XCTestCase {
             "the detail inspector lost the noise control"
         )
         XCTAssertTrue(app.sliders["Grain"].exists, "the grain control did not appear")
+        app.buttons["Crop"].firstMatch.tap()
+        XCTAssertTrue(
+            app.sliders["Left"].waitForExistence(timeout: 5),
+            "the crop inspector did not appear"
+        )
+        app.buttons["Colour"].firstMatch.tap()
         app.buttons["Export TIFF"].firstMatch.tap()
         XCTAssertTrue(
             app.staticTexts["Exported 16-bit TIFF"].waitForExistence(timeout: 15),

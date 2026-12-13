@@ -41,6 +41,10 @@ struct DevelopSettings: Equatable {
     var mixGreen = 0.0
     var proof = EngineProof.none
     var outputSharpen = 0.0
+    var cropLeft = 0.0
+    var cropTop = 0.0
+    var cropRight = 0.0
+    var cropBottom = 0.0
 }
 
 public struct DevelopView: View {
@@ -135,7 +139,11 @@ public struct DevelopView: View {
                         curve: values.curve,
                         proof: values.proof,
                         mixRed: values.mixRed,
-                        mixGreen: values.mixGreen
+                        mixGreen: values.mixGreen,
+                        cropLeft: values.cropLeft,
+                        cropTop: values.cropTop,
+                        cropRight: values.cropRight,
+                        cropBottom: values.cropBottom
                     )
                 }.value
                 self.preview = preview
@@ -320,10 +328,12 @@ public struct DevelopView: View {
                         }
                     }
                 case .crop:
-                    Text(tool.rawValue)
+                    Text("Crop")
                         .font(.headline)
-                    Text("Controls arrive with the engine.")
-                        .foregroundStyle(.secondary)
+                    slider("Left", value: $settings.cropLeft, range: 0...40)
+                    slider("Top", value: $settings.cropTop, range: 0...40)
+                    slider("Right", value: $settings.cropRight, range: 0...40)
+                    slider("Bottom", value: $settings.cropBottom, range: 0...40)
                 }
             }
             .padding(20)
@@ -380,7 +390,11 @@ public struct DevelopView: View {
                     curve: values.curve,
                     mixRed: values.mixRed,
                     mixGreen: values.mixGreen,
-                    outputSharpen: values.outputSharpen
+                    outputSharpen: values.outputSharpen,
+                    cropLeft: values.cropLeft,
+                    cropTop: values.cropTop,
+                    cropRight: values.cropRight,
+                    cropBottom: values.cropBottom
                 )
             }.value
             guard let data else { return }
