@@ -336,7 +336,15 @@ fn cli(args: &[String]) -> Result<bool, String> {
     }
 
     let (width, height, reference) = decode(&first)?;
-    println!("  reference: {width}x{height}, deterministic");
+    let colours = reference
+        .iter()
+        .map(|p| (p[0], p[1], p[2]))
+        .collect::<std::collections::HashSet<_>>()
+        .len();
+    if colours < 16 {
+        return Err(format!("the CLI reference has only {colours} colours"));
+    }
+    println!("  reference: {width}x{height}, {colours} colours, deterministic");
 
     let mut ok = true;
     if let Some(actual) = &args.actual {
@@ -467,6 +475,12 @@ mod tests {
         let (width, height, pixels) = decode(&a).unwrap();
         assert_eq!((width, height), (256, 192));
         assert!(pixels.iter().all(|p| p[3] == 255));
+        let colours = pixels
+            .iter()
+            .map(|p| (p[0], p[1], p[2]))
+            .collect::<std::collections::HashSet<_>>()
+            .len();
+        assert!(colours > 16, "the fixture carried {colours} colours");
     }
 
     #[test]
