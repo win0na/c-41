@@ -15,7 +15,9 @@ pub use lightcraft_film::{Analysis, Encoding, Params};
 
 use craft_develop::tone::ToneMap;
 use lightcraft_codecs::space::{NamedSpace, Trc};
-use lightcraft_codecs::{DecodeOptions, EncodeImage, EncodeMeta, Samples, TiffCompression};
+use lightcraft_codecs::{
+    ChromaSubsampling, DecodeOptions, EncodeImage, EncodeMeta, Samples, TiffCompression,
+};
 use lightcraft_film::measure::{MeasureOptions, measure};
 use lightcraft_film::{Converter, Tables};
 
@@ -155,6 +157,42 @@ pub fn export_samples(
     };
     lightcraft_codecs::encode_tiff(&image, TiffCompression::Deflate, &meta)
         .map_err(|error| error.to_string())
+}
+
+/// Encodes already converted samples as an 8-bit JPEG with a profile.
+pub fn jpeg_samples(
+    pixels: &[[f32; 3]],
+    width: u32,
+    height: u32,
+    options: ExportOptions,
+    quality: u8,
+) -> Result<Vec<u8>, String> {
+    if pixels.len() != width as usize * height as usize {
+        return Err(format!("{} samples for {width}x{height}", pixels.len()));
+    }
+    let tone =
+        (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
+    let mut samples = Vec::with_capacity(width as usize * height as usize * 3);
+    for pixel in pixels {
+        samples.extend(
+            encode_for_profile(*pixel, options, tone.as_ref())
+                .into_iter()
+                .map(quantize8),
+        );
+    }
+    let icc = lightcraft_codecs::icc::write_named(options.profile.named());
+    let image = EncodeImage::new(width, height, 3, Samples::U8(&samples));
+    let meta = EncodeMeta {
+        icc: Some(&icc),
+        ..EncodeMeta::default()
+    };
+    lightcraft_codecs::encode_jpeg(
+        &image,
+        quality.clamp(1, 100),
+        ChromaSubsampling::S420,
+        &meta,
+    )
+    .map_err(|error| error.to_string())
 }
 
 /// The colour profile an export embeds.
@@ -759,6 +797,51 @@ mod tests {
         let (empty, width, height) = crop_pixels(Vec::new(), 4, 4, 0.0, 0.0, 0.0, 0.0);
         assert!(empty.is_empty());
         assert_eq!((width, height), (4, 4));
+    }
+
+    #[test]
+    fn writes_a_web_jpeg() {
+        let pixels = vec![[0.25f32, 0.5, 0.75]; 4];
+        let jpeg = jpeg_samples(
+            &pixels,
+            2,
+            2,
+            ExportOptions {
+                encoding: Encoding::Srgb,
+                profile: Profile::Srgb,
+                neutral: None,
+                exposure: 0.0,
+                contrast: 0.0,
+                saturation: 0.0,
+            },
+            82,
+        )
+        .unwrap();
+        assert!(jpeg.starts_with(&[0xff, 0xd8]), "no jpeg marker");
+        let decoded = decode_rgb(&jpeg).unwrap();
+        assert_eq!((decoded.width, decoded.height), (2, 2));
+        let pixel = decoded.pixels[0];
+        assert!(pixel[0] < pixel[1] && pixel[1] < pixel[2], "{pixel:?}");
+    }
+
+    #[test]
+    fn rejects_a_jpeg_with_the_wrong_sample_count() {
+        let error = jpeg_samples(
+            &[[0.5f32, 0.5, 0.5]; 3],
+            2,
+            2,
+            ExportOptions {
+                encoding: Encoding::Srgb,
+                profile: Profile::Srgb,
+                neutral: None,
+                exposure: 0.0,
+                contrast: 0.0,
+                saturation: 0.0,
+            },
+            82,
+        )
+        .unwrap_err();
+        assert!(error.contains("3 samples"), "{error}");
     }
 
     #[test]
@@ -1752,6 +1835,135 @@ fn mix_rgb(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     ]
 }
 
+/// The develop knobs a TIFF or JPEG export shares.
+struct DevelopKnobs {
+    exposure: f32,
+    contrast: f32,
+    saturation: f32,
+    monochrome: bool,
+    profile: ProfileChoice,
+    invert: bool,
+    grain: f32,
+    vignette: f32,
+    sharpen: f32,
+    sharpen_mask: f32,
+    halation: f32,
+    noise: f32,
+    curve: f32,
+    mix_red: f32,
+    mix_green: f32,
+    output_sharpen: f32,
+    crop_left: f32,
+    crop_top: f32,
+    crop_right: f32,
+    crop_bottom: f32,
+    rotation: u32,
+    flip: bool,
+    straighten: f32,
+    shadow_tint: f32,
+    highlight_tint: f32,
+    long_edge: u32,
+}
+
+/// The developed samples and the options that encode them.
+struct Developed {
+    pixels: Vec<[f32; 3]>,
+    width: u32,
+    height: u32,
+    options: ExportOptions,
+}
+
+/// Develops an encoded image to samples at the export size.
+fn develop_pixels(scan: Vec<u8>, knobs: DevelopKnobs) -> Result<Developed, DevelopError> {
+    let decoded = decode_rgb(&scan).map_err(failed)?;
+    let measurement = measure_scan(
+        &decoded.pixels,
+        decoded.width,
+        decoded.height,
+        &ScanSettings::default(),
+    )
+    .map_err(failed)?;
+    let analysis = analysis(&measurement, None).map_err(failed)?;
+    let params = Params {
+        monochrome: knobs.monochrome && knobs.mix_red == 0.0 && knobs.mix_green == 0.0,
+        ..Default::default()
+    };
+    let options = ExportOptions {
+        encoding: Encoding::Linear,
+        profile: knobs.profile.into(),
+        neutral: None,
+        exposure: knobs.exposure,
+        contrast: knobs.contrast,
+        saturation: knobs.saturation,
+    };
+    let converted = if knobs.invert {
+        convert_scan(
+            &decoded.pixels,
+            &analysis,
+            &params,
+            options.encoding,
+            options.neutral,
+        )
+    } else {
+        decoded.pixels.clone()
+    };
+    let converted = add_grain(converted, decoded.width as usize, knobs.grain);
+    let converted = add_vignette(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        knobs.vignette,
+    );
+    let converted = add_sharpen(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        knobs.sharpen,
+        knobs.sharpen_mask,
+    );
+    let converted = add_halation(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        knobs.halation,
+    );
+    let converted = add_noise_reduction(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        knobs.noise,
+    );
+    let converted = add_curve(converted, knobs.curve);
+    let converted = add_split_toning(converted, knobs.shadow_tint, knobs.highlight_tint);
+    let converted = apply_mixer(converted, knobs.mix_red, knobs.mix_green);
+    let (converted, width, height) = crop_pixels(
+        converted,
+        decoded.width,
+        decoded.height,
+        knobs.crop_left,
+        knobs.crop_top,
+        knobs.crop_right,
+        knobs.crop_bottom,
+    );
+    let (converted, width, height) =
+        rotate_flip(converted, width, height, knobs.rotation, knobs.flip);
+    let (converted, width, height) = straighten_pixels(converted, width, height, knobs.straighten);
+    let (converted, width, height) = resample(converted, width, height, knobs.long_edge);
+    let converted = add_sharpen(
+        converted,
+        width as usize,
+        height as usize,
+        knobs.output_sharpen,
+        0.0,
+    );
+    Ok(Developed {
+        pixels: converted,
+        width,
+        height,
+        options,
+    })
+}
+
 /// Inverts and develops an encoded image into a 16-bit TIFF with a profile.
 #[uniffi::export]
 #[allow(clippy::too_many_arguments)]
@@ -1784,85 +1996,112 @@ pub fn develop_tiff(
     highlight_tint: f32,
     long_edge: u32,
 ) -> Result<Vec<u8>, DevelopError> {
-    let decoded = decode_rgb(&scan).map_err(failed)?;
-    let measurement = measure_scan(
-        &decoded.pixels,
-        decoded.width,
-        decoded.height,
-        &ScanSettings::default(),
-    )
-    .map_err(failed)?;
-    let analysis = analysis(&measurement, None).map_err(failed)?;
-    let params = Params {
-        monochrome: monochrome && mix_red == 0.0 && mix_green == 0.0,
-        ..Default::default()
-    };
-    let options = ExportOptions {
-        encoding: Encoding::Linear,
-        profile: profile.into(),
-        neutral: None,
+    let knobs = DevelopKnobs {
         exposure,
         contrast,
         saturation,
-    };
-    let converted = if invert {
-        convert_scan(
-            &decoded.pixels,
-            &analysis,
-            &params,
-            options.encoding,
-            options.neutral,
-        )
-    } else {
-        decoded.pixels.clone()
-    };
-    let converted = add_grain(converted, decoded.width as usize, grain);
-    let converted = add_vignette(
-        converted,
-        decoded.width as usize,
-        decoded.height as usize,
+        monochrome,
+        profile,
+        invert,
+        grain,
         vignette,
-    );
-    let converted = add_sharpen(
-        converted,
-        decoded.width as usize,
-        decoded.height as usize,
         sharpen,
         sharpen_mask,
-    );
-    let converted = add_halation(
-        converted,
-        decoded.width as usize,
-        decoded.height as usize,
         halation,
-    );
-    let converted = add_noise_reduction(
-        converted,
-        decoded.width as usize,
-        decoded.height as usize,
         noise,
-    );
-    let converted = add_curve(converted, curve);
-    let converted = add_split_toning(converted, shadow_tint, highlight_tint);
-    let converted = apply_mixer(converted, mix_red, mix_green);
-    let (converted, width, height) = crop_pixels(
-        converted,
-        decoded.width,
-        decoded.height,
+        curve,
+        mix_red,
+        mix_green,
+        output_sharpen,
         crop_left,
         crop_top,
         crop_right,
         crop_bottom,
-    );
-    let (converted, width, height) = rotate_flip(converted, width, height, rotation, flip);
-    let (converted, width, height) = straighten_pixels(converted, width, height, straighten);
-    let (converted, width, height) = resample(converted, width, height, long_edge);
-    let converted = add_sharpen(
-        converted,
-        width as usize,
-        height as usize,
+        rotation,
+        flip,
+        straighten,
+        shadow_tint,
+        highlight_tint,
+        long_edge,
+    };
+    let developed = develop_pixels(scan, knobs)?;
+    export_samples(
+        &developed.pixels,
+        developed.width,
+        developed.height,
+        developed.options,
+    )
+    .map_err(failed)
+}
+
+/// Inverts and develops an encoded image into an 8-bit JPEG with a profile.
+#[uniffi::export]
+#[allow(clippy::too_many_arguments)]
+pub fn develop_jpeg(
+    scan: Vec<u8>,
+    exposure: f32,
+    contrast: f32,
+    saturation: f32,
+    monochrome: bool,
+    profile: ProfileChoice,
+    invert: bool,
+    grain: f32,
+    vignette: f32,
+    sharpen: f32,
+    sharpen_mask: f32,
+    halation: f32,
+    noise: f32,
+    curve: f32,
+    mix_red: f32,
+    mix_green: f32,
+    output_sharpen: f32,
+    crop_left: f32,
+    crop_top: f32,
+    crop_right: f32,
+    crop_bottom: f32,
+    rotation: u32,
+    flip: bool,
+    straighten: f32,
+    shadow_tint: f32,
+    highlight_tint: f32,
+    long_edge: u32,
+    quality: u8,
+) -> Result<Vec<u8>, DevelopError> {
+    let knobs = DevelopKnobs {
+        exposure,
+        contrast,
+        saturation,
+        monochrome,
+        profile,
+        invert,
+        grain,
+        vignette,
+        sharpen,
+        sharpen_mask,
+        halation,
+        noise,
+        curve,
+        mix_red,
+        mix_green,
         output_sharpen,
-        0.0,
-    );
-    export_samples(&converted, width, height, options).map_err(failed)
+        crop_left,
+        crop_top,
+        crop_right,
+        crop_bottom,
+        rotation,
+        flip,
+        straighten,
+        shadow_tint,
+        highlight_tint,
+        long_edge,
+    };
+    let developed = develop_pixels(scan, knobs)?;
+    jpeg_samples(
+        &developed.pixels,
+        developed.width,
+        developed.height,
+        developed.options,
+        quality,
+    )
+    .map_err(failed)
 }

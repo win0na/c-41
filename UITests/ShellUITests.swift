@@ -67,10 +67,17 @@ final class ShellUITests: XCTestCase {
             "the crop inspector lost the straighten control"
         )
         app.buttons["Colour"].firstMatch.tap()
-        app.buttons["Export TIFF"].firstMatch.tap()
+        app.buttons["Export"].firstMatch.tap()
+        app.buttons["16-bit TIFF"].firstMatch.tap()
         XCTAssertTrue(
             app.staticTexts["Exported 16-bit TIFF"].waitForExistence(timeout: 15),
-            "the export did not finish"
+            "the TIFF export did not finish"
+        )
+        app.buttons["Export"].firstMatch.tap()
+        app.buttons["sRGB JPEG"].firstMatch.tap()
+        XCTAssertTrue(
+            app.staticTexts["Exported sRGB JPEG"].waitForExistence(timeout: 15),
+            "the JPEG export did not finish"
         )
 
         app.buttons["Print"].firstMatch.tap()

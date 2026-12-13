@@ -68,7 +68,7 @@ public struct DevelopView: View {
     @State private var preview: EnginePreview?
     @State private var dust: [EngineDustSpot] = []
     @State private var dustThreshold = 0.08
-    @State private var exported = false
+    @State private var exported: String?
     @State private var undoStack: [DevelopSettings] = []
     @State private var redoStack: [DevelopSettings] = []
     @State private var editStart: DevelopSettings?
@@ -123,9 +123,11 @@ public struct DevelopView: View {
                     .disabled(redoStack.isEmpty)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Export TIFF") {
-                        export()
+                    Menu("Export", systemImage: "square.and.arrow.up") {
+                        Button("16-bit TIFF") { export(as: .tiff) }
+                        Button("sRGB JPEG") { export(as: .jpeg) }
                     }
+                    .keyboardShortcut("e", modifiers: .command)
                 }
             }
             .task(id: settings) {
@@ -370,8 +372,8 @@ public struct DevelopView: View {
                 }
             }
             .padding(20)
-            if exported {
-                Text("Exported 16-bit TIFF")
+            if let exported {
+                Text(exported)
                     .font(.caption)
                     .foregroundStyle(Theme.accent)
                     .padding(.bottom, 12)
@@ -403,11 +405,11 @@ public struct DevelopView: View {
         settings = next
     }
 
-    private func export() {
+    private func export(as format: EngineDevelop.EngineExport) {
         let values = settings
         Task {
             let data = await Task.detached(priority: .userInitiated) {
-                try? EngineDevelop.tiff(
+                try? EngineDevelop.export(
                     scan: scan,
                     exposure: values.exposure,
                     contrast: values.contrast,
@@ -433,14 +435,16 @@ public struct DevelopView: View {
                     straighten: values.straighten,
                     shadowTint: values.shadowTint,
                     highlightTint: values.highlightTint,
-                    longEdge: UInt32(values.longEdge)
+                    longEdge: UInt32(values.longEdge),
+                    format: format
                 )
             }.value
             guard let data else { return }
+            let name = format == .tiff ? "C-41-export.tiff" : "C-41-export.jpg"
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("C-41-export.tiff")
+                .appendingPathComponent(name)
             try? data.write(to: url)
-            exported = true
+            exported = format == .tiff ? "Exported 16-bit TIFF" : "Exported sRGB JPEG"
         }
     }
 

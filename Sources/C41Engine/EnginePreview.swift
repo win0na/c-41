@@ -162,8 +162,14 @@ public enum EngineDevelop {
         )
     }
 
-    /// Inverts and develops an encoded scan into a 16-bit sRGB TIFF.
-    public static func tiff(
+    /// The file an export writes.
+    public enum EngineExport: Sendable, Equatable {
+        case tiff
+        case jpeg
+    }
+
+    /// Inverts and develops an encoded scan into the chosen file.
+    public static func export(
         scan: Data,
         exposure: Double,
         contrast: Double,
@@ -189,37 +195,72 @@ public enum EngineDevelop {
         straighten: Double,
         shadowTint: Double,
         highlightTint: Double,
-        longEdge: UInt32
+        longEdge: UInt32,
+        format: EngineExport
     ) throws -> Data {
-        try developTiff(
-            scan: scan,
-            exposure: Float(exposure),
-            contrast: Float(contrast),
-            saturation: Float(saturation),
-            monochrome: monochrome,
-            profile: .srgb,
-            invert: invert,
-            grain: Float(grain),
-            vignette: Float(vignette),
-            sharpen: Float(sharpen),
-            sharpenMask: Float(mask),
-            halation: Float(halation),
-            noise: Float(noise),
-            curve: Float(curve),
-            mixRed: Float(mixRed),
-            mixGreen: Float(mixGreen),
-            outputSharpen: Float(outputSharpen),
-            cropLeft: Float(cropLeft),
-            cropTop: Float(cropTop),
-            cropRight: Float(cropRight),
-            cropBottom: Float(cropBottom),
-            rotation: rotation,
-            flip: flip,
-            straighten: Float(straighten),
-            shadowTint: Float(shadowTint),
-            highlightTint: Float(highlightTint),
-            longEdge: longEdge
-        )
+        switch format {
+        case .tiff:
+            return try developTiff(
+                scan: scan,
+                exposure: Float(exposure),
+                contrast: Float(contrast),
+                saturation: Float(saturation),
+                monochrome: monochrome,
+                profile: .srgb,
+                invert: invert,
+                grain: Float(grain),
+                vignette: Float(vignette),
+                sharpen: Float(sharpen),
+                sharpenMask: Float(mask),
+                halation: Float(halation),
+                noise: Float(noise),
+                curve: Float(curve),
+                mixRed: Float(mixRed),
+                mixGreen: Float(mixGreen),
+                outputSharpen: Float(outputSharpen),
+                cropLeft: Float(cropLeft),
+                cropTop: Float(cropTop),
+                cropRight: Float(cropRight),
+                cropBottom: Float(cropBottom),
+                rotation: rotation,
+                flip: flip,
+                straighten: Float(straighten),
+                shadowTint: Float(shadowTint),
+                highlightTint: Float(highlightTint),
+                longEdge: longEdge
+            )
+        case .jpeg:
+            return try developJpeg(
+                scan: scan,
+                exposure: Float(exposure),
+                contrast: Float(contrast),
+                saturation: Float(saturation),
+                monochrome: monochrome,
+                profile: .srgb,
+                invert: invert,
+                grain: Float(grain),
+                vignette: Float(vignette),
+                sharpen: Float(sharpen),
+                sharpenMask: Float(mask),
+                halation: Float(halation),
+                noise: Float(noise),
+                curve: Float(curve),
+                mixRed: Float(mixRed),
+                mixGreen: Float(mixGreen),
+                outputSharpen: Float(outputSharpen),
+                cropLeft: Float(cropLeft),
+                cropTop: Float(cropTop),
+                cropRight: Float(cropRight),
+                cropBottom: Float(cropBottom),
+                rotation: rotation,
+                flip: flip,
+                straighten: Float(straighten),
+                shadowTint: Float(shadowTint),
+                highlightTint: Float(highlightTint),
+                longEdge: longEdge,
+                quality: 82
+            )
+        }
     }
 
     /// Decode a scan the way the app opens it, for a contact sheet frame.

@@ -488,6 +488,22 @@ fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt8: FfiConverterPrimitive {
+    typealias FfiType = UInt8
+    typealias SwiftType = UInt8
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt8 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: UInt8, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
     typealias FfiType = UInt32
     typealias SwiftType = UInt32
@@ -1016,6 +1032,44 @@ public func detectDust(pixels: Data, width: UInt32, height: UInt32, threshold: F
 })
 }
 /**
+ * Inverts and develops an encoded image into an 8-bit JPEG with a profile.
+ */
+public func developJpeg(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float, longEdge: UInt32, quality: UInt8)throws  -> Data  {
+    return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
+        uniffiCallStatus in
+    uniffi_C41_ffi_fn_func_develop_jpeg(
+        FfiConverterData.lower(scan),
+        FfiConverterFloat.lower(exposure),
+        FfiConverterFloat.lower(contrast),
+        FfiConverterFloat.lower(saturation),
+        FfiConverterBool.lower(monochrome),
+        FfiConverterTypeProfileChoice_lower(profile),
+        FfiConverterBool.lower(invert),
+        FfiConverterFloat.lower(grain),
+        FfiConverterFloat.lower(vignette),
+        FfiConverterFloat.lower(sharpen),
+        FfiConverterFloat.lower(sharpenMask),
+        FfiConverterFloat.lower(halation),
+        FfiConverterFloat.lower(noise),
+        FfiConverterFloat.lower(curve),
+        FfiConverterFloat.lower(mixRed),
+        FfiConverterFloat.lower(mixGreen),
+        FfiConverterFloat.lower(outputSharpen),
+        FfiConverterFloat.lower(cropLeft),
+        FfiConverterFloat.lower(cropTop),
+        FfiConverterFloat.lower(cropRight),
+        FfiConverterFloat.lower(cropBottom),
+        FfiConverterUInt32.lower(rotation),
+        FfiConverterBool.lower(flip),
+        FfiConverterFloat.lower(straighten),
+        FfiConverterFloat.lower(shadowTint),
+        FfiConverterFloat.lower(highlightTint),
+        FfiConverterUInt32.lower(longEdge),
+        FfiConverterUInt8.lower(quality),uniffiCallStatus
+    )
+})
+}
+/**
  * Inverts and develops an encoded image into sRGB RGBA8.
  */
 public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, proof: ProofChoice, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float)throws  -> Preview  {
@@ -1132,6 +1186,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.contractVersionMismatch
     }
     if (uniffi_C41_ffi_checksum_func_detect_dust() != 646) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_C41_ffi_checksum_func_develop_jpeg() != 38567) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_C41_ffi_checksum_func_develop_preview() != 19974) {
