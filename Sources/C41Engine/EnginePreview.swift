@@ -221,5 +221,35 @@ public enum EngineDevelop {
             longEdge: longEdge
         )
     }
+
+    /// Decode a scan with neutral settings, for a contact sheet frame.
+    public static func neutral(scan: Data) throws -> EnginePreview {
+        try preview(
+            scan: scan,
+            exposure: 0,
+            contrast: 0,
+            saturation: 0,
+            monochrome: false,
+            invert: false,
+            grain: 0,
+            vignette: 0,
+            sharpen: 0,
+            mask: 0,
+            halation: 0,
+            noise: 0,
+            curve: 0,
+            mixRed: 0,
+            mixGreen: 0,
+            cropLeft: 0,
+            cropTop: 0,
+            cropRight: 0,
+            cropBottom: 0,
+            rotation: 0,
+            flip: false,
+            straighten: 0,
+            shadowTint: 0,
+            highlightTint: 0
+        )
+    }
 }
 #endif
