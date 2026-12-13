@@ -965,6 +965,20 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
     )
 })
 }
+/**
+ * Replace each reviewed spot with the median colour around it.
+ */
+public func healDust(pixels: Data, width: UInt32, height: UInt32, spots: [DustSpot]) -> Data  {
+    return try!  FfiConverterData.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_c41_ffi_fn_func_heal_dust(
+        FfiConverterData.lower(pixels),
+        FfiConverterUInt32.lower(width),
+        FfiConverterUInt32.lower(height),
+        FfiConverterSequenceTypeDustSpot.lower(spots),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -988,6 +1002,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_c41_ffi_checksum_func_develop_tiff() != 37409) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_c41_ffi_checksum_func_heal_dust() != 32691) {
         return InitializationResult.apiChecksumMismatch
     }
 

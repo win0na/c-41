@@ -116,7 +116,7 @@ fn dust() -> bool {
             }
         }
     }
-    let spots = c41_ffi::detect_dust(frame, width, height, 0.08);
+    let spots = c41_ffi::detect_dust(frame.clone(), width, height, 0.08);
     let mut ok = spots.len() == specks.len();
     for (sx, sy) in specks {
         let found = spots
@@ -128,6 +128,13 @@ fn dust() -> bool {
             if found { "found" } else { "missing" }
         );
     }
+    let healed = c41_ffi::heal_dust(frame, width, height, spots.clone());
+    let repaired = c41_ffi::detect_dust(healed, width, height, 0.08).is_empty();
+    ok &= repaired;
+    println!(
+        "  healed: {}",
+        if repaired { "clean" } else { "spots left" }
+    );
     let mut flat = vec![40u8; (32 * 32 * 4) as usize];
     for pixel in flat.chunks_mut(4) {
         pixel[3] = 255;

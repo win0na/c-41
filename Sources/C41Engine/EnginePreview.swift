@@ -85,6 +85,26 @@ public enum EngineDevelop {
         }
     }
 
+    /// Replace reviewed spots with the colour around them.
+    public static func heal(
+        _ preview: EnginePreview,
+        spots: [EngineDustSpot]
+    ) -> EnginePreview {
+        let healed = healDust(
+            pixels: Data(preview.rgba),
+            width: UInt32(preview.width),
+            height: UInt32(preview.height),
+            spots: spots.map {
+                DustSpot(x: $0.x, y: $0.y, radius: $0.radius, strength: $0.strength)
+            }
+        )
+        return EnginePreview(
+            width: preview.width,
+            height: preview.height,
+            rgba: [UInt8](healed)
+        )
+    }
+
     /// Inverts and develops an encoded scan into a 16-bit sRGB TIFF.
     public static func tiff(
         scan: Data,

@@ -232,6 +232,14 @@ public struct DevelopView: View {
                         Text(dust.count == 1 ? "1 spot" : "\(dust.count) spots")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        Button("Heal All") {
+                            if let preview {
+                                let healed = EngineDevelop.heal(preview, spots: dust)
+                                self.preview = healed
+                                image = healed.makeImage()
+                                dust = []
+                            }
+                        }
                         ForEach(dust.indices, id: \.self) { index in
                             HStack {
                                 Text("(\(dust[index].x), \(dust[index].y))")

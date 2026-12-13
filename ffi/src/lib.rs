@@ -382,6 +382,28 @@ mod tests {
     }
 
     #[test]
+    fn healing_removes_the_speck() {
+        let (w, h) = (32u32, 32u32);
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for pixel in rgba.chunks_mut(4) {
+            pixel[1] = 80;
+            pixel[3] = 255;
+        }
+        for y in 10..12 {
+            for x in 10..12 {
+                let i = ((y * w + x) * 4) as usize;
+                rgba[i] = 255;
+                rgba[i + 1] = 255;
+                rgba[i + 2] = 255;
+            }
+        }
+        let spots = detect_dust(rgba.clone(), w, h, 0.08);
+        assert_eq!(spots.len(), 1);
+        let healed = heal_dust(rgba, w, h, spots);
+        assert!(detect_dust(healed, w, h, 0.08).is_empty());
+    }
+
+    #[test]
     fn a_flat_frame_has_no_dust() {
         let (w, h) = (16u32, 16u32);
         let mut rgba = vec![40u8; (w * h * 4) as usize];
@@ -753,6 +775,69 @@ pub fn detect_dust(pixels: Vec<u8>, width: u32, height: u32, threshold: f32) -> 
             .unwrap_or(std::cmp::Ordering::Equal)
     });
     spots
+}
+
+/// Replace each reviewed spot with the median colour around it.
+#[uniffi::export]
+pub fn heal_dust(pixels: Vec<u8>, width: u32, height: u32, spots: Vec<DustSpot>) -> Vec<u8> {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 3 || h < 3 || pixels.len() < w * h * 4 {
+        return pixels;
+    }
+    let mut out = pixels;
+    for spot in spots {
+        let x = spot.x as usize;
+        let y = spot.y as usize;
+        if x >= w || y >= h {
+            continue;
+        }
+        let r = (spot.radius as usize + 2).clamp(1, 8);
+        let x0 = x.saturating_sub(r);
+        let x1 = (x + r).min(w - 1);
+        let y0 = y.saturating_sub(r);
+        let y1 = (y + r).min(h - 1);
+        let mut border: Vec<[u8; 3]> = Vec::new();
+        for xx in x0..=x1 {
+            if y0 > 0 {
+                border.push(sample(&out, w, xx, y0 - 1));
+            }
+            if y1 + 1 < h {
+                border.push(sample(&out, w, xx, y1 + 1));
+            }
+        }
+        for yy in y0..=y1 {
+            if x0 > 0 {
+                border.push(sample(&out, w, x0 - 1, yy));
+            }
+            if x1 + 1 < w {
+                border.push(sample(&out, w, x1 + 1, yy));
+            }
+        }
+        if border.is_empty() {
+            continue;
+        }
+        let mut fill = [0u8; 3];
+        for channel in 0..3 {
+            let mut values: Vec<u8> = border.iter().map(|p| p[channel]).collect();
+            values.sort_unstable();
+            fill[channel] = values[values.len() / 2];
+        }
+        for yy in y0..=y1 {
+            for xx in x0..=x1 {
+                let index = (yy * w + xx) * 4;
+                out[index] = fill[0];
+                out[index + 1] = fill[1];
+                out[index + 2] = fill[2];
+            }
+        }
+    }
+    out
+}
+
+fn sample(pixels: &[u8], width: usize, x: usize, y: usize) -> [u8; 3] {
+    let index = (y * width + x) * 4;
+    [pixels[index], pixels[index + 1], pixels[index + 2]]
 }
 
 fn failed(message: String) -> DevelopError {
