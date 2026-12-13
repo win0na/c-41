@@ -8,6 +8,7 @@
 pub use lightcraft_film::measure::Measurement;
 pub use lightcraft_film::{Analysis, Encoding, Params};
 
+use craft_develop::tone::ToneMap;
 use lightcraft_codecs::space::{NamedSpace, Trc};
 use lightcraft_codecs::{DecodeOptions, EncodeImage, EncodeMeta, Samples, TiffCompression};
 use lightcraft_film::measure::{MeasureOptions, measure};
@@ -135,9 +136,11 @@ pub fn export_samples(
     if pixels.len() != width as usize * height as usize {
         return Err(format!("{} samples for {width}x{height}", pixels.len()));
     }
+    let tone =
+        (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
     let samples: Vec<u16> = pixels
         .iter()
-        .flat_map(|pixel| encode_for_profile(*pixel, options).map(quantize))
+        .flat_map(|pixel| encode_for_profile(*pixel, options, tone.as_ref()).map(quantize))
         .collect();
     let icc = lightcraft_codecs::icc::write_named(options.profile.named());
     let image = EncodeImage::new(width, height, 3, Samples::U16(&samples));
@@ -182,15 +185,21 @@ pub struct ExportOptions {
     pub neutral: Option<[f32; 3]>,
     /// Exposure in stops, applied in linear light after inversion.
     pub exposure: f32,
+    /// Contrast in the engine's slider units, -100..100, applied after exposure.
+    pub contrast: f32,
 }
 
-fn encode_for_profile(pixel: [f32; 3], options: ExportOptions) -> [f32; 3] {
+fn encode_for_profile(pixel: [f32; 3], options: ExportOptions, tone: Option<&ToneMap>) -> [f32; 3] {
     let linear: [f32; 3] = match options.encoding {
         Encoding::Srgb => pixel.map(|value| Trc::Srgb.to_linear(value)),
         Encoding::Linear => pixel,
     };
     let gain = options.exposure.exp2();
     let linear = linear.map(|value| value * gain);
+    let linear = match tone {
+        Some(tone) => apply_contrast(linear, tone),
+        None => linear,
+    };
     let target = options.profile.named().rgb_space();
     let matrix = NamedSpace::Srgb.rgb_space().to_space(&target);
     let trc = options.profile.trc();
@@ -221,6 +230,36 @@ pub fn decode_rgb(bytes: &[u8]) -> Result<DecodedScan, String> {
             .map(|pixel| matrix.apply_f32(*pixel))
             .collect(),
     })
+}
+
+/// The engine's display tone map on luminance: scale the pixel about its
+/// luminance in linear Rec.2020, then come back to sRGB primaries.
+fn apply_contrast(pixel: [f32; 3], tone: &ToneMap) -> [f32; 3] {
+    let srgb = NamedSpace::Srgb.rgb_space();
+    let working = srgb
+        .to_space(&NamedSpace::Rec2020.rgb_space())
+        .apply_f32(pixel);
+    let luma = NamedSpace::Rec2020.rgb_space().luma();
+    let luminance = (f64::from(working[0]) * luma[0]
+        + f64::from(working[1]) * luma[1]
+        + f64::from(working[2]) * luma[2]) as f32;
+    if luminance <= 1e-9 {
+        return pixel;
+    }
+    let mapped = tone.apply(luminance);
+    let mut scaled = working.map(|value| value * mapped / luminance);
+    let max = scaled[0].max(scaled[1]).max(scaled[2]);
+    if max > 1.0 {
+        let t = ((max - 1.0) / (max - mapped).max(1e-6)).clamp(0.0, 1.0);
+        scaled = scaled.map(|value| value + (mapped - value) * t);
+    }
+    let out = NamedSpace::Rec2020
+        .rgb_space()
+        .to_space(&srgb)
+        .apply_f32(scaled);
+    let luma = srgb.luma();
+    craft_develop::finish::gamut_map_to(out, [luma[0] as f32, luma[1] as f32, luma[2] as f32], 1.0)
+        .0
 }
 
 fn quantize(value: f32) -> u16 {
@@ -282,6 +321,7 @@ mod tests {
                 profile,
                 neutral: None,
                 exposure: 0.0,
+                contrast: 0.0,
             };
             let tiff = export_samples(&converted, w, h, options).unwrap();
             let decoded = decode_rgb(&tiff).unwrap();
@@ -308,6 +348,7 @@ mod tests {
                 profile: Profile::Srgb,
                 neutral: None,
                 exposure: 0.0,
+                contrast: 0.0,
             },
         )
         .unwrap();
@@ -320,6 +361,7 @@ mod tests {
                 profile: Profile::Srgb,
                 neutral: None,
                 exposure: -1.0,
+                contrast: 0.0,
             },
         )
         .unwrap();
@@ -337,6 +379,7 @@ mod tests {
                 profile: Profile::Srgb,
                 neutral: None,
                 exposure: 0.0,
+                contrast: 0.0,
             },
         )
         .unwrap();
@@ -349,12 +392,31 @@ mod tests {
                 profile: Profile::Srgb,
                 neutral: None,
                 exposure: -1.0,
+                contrast: 0.0,
             },
         )
         .unwrap();
         let a = decode_rgb(&plain).unwrap().pixels[0][0];
         let b = decode_rgb(&dark).unwrap().pixels[0][0];
         assert!((b - a * 0.5).abs() < 2e-3, "display: {a} became {b}");
+    }
+
+    #[test]
+    fn contrast_moves_a_midtone() {
+        let pixels = vec![[0.4f32, 0.4, 0.4]; 4];
+        let options = |contrast| ExportOptions {
+            encoding: Encoding::Linear,
+            profile: Profile::Srgb,
+            neutral: None,
+            exposure: 0.0,
+            contrast,
+        };
+        let plain = decode_rgb(&export_samples(&pixels, 2, 2, options(0.0)).unwrap()).unwrap();
+        let more = decode_rgb(&export_samples(&pixels, 2, 2, options(40.0)).unwrap()).unwrap();
+        let plain = plain.pixels[0][0];
+        let more = more.pixels[0][0];
+        assert!(more > plain, "contrast {plain} did not rise to {more}");
+        assert!(more.is_finite() && more <= 1.0);
     }
 
     #[test]

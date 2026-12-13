@@ -514,6 +514,7 @@ fn export(args: &[String]) -> Result<bool, String> {
                 profile,
                 neutral: None,
                 exposure,
+                contrast: 0.0,
             },
         )?;
         let exported = dir.join(format!("c41-{name}.tiff"));
@@ -527,11 +528,12 @@ fn export(args: &[String]) -> Result<bool, String> {
     // Non-identity develop: c41 applies -1 EV itself; the CLI applies the same
     // setting to c41's unexposed export. Comparing those two compares the
     // develop stages, not one implementation against itself.
-    let options = |exposure| c41_ffi::ExportOptions {
+    let options = |exposure, contrast| c41_ffi::ExportOptions {
         encoding: c41_ffi::Encoding::Srgb,
         profile: c41_ffi::Profile::Srgb,
         neutral: None,
         exposure,
+        contrast,
     };
     let base = c41_ffi::export_tiff(
         &pixels,
@@ -539,7 +541,7 @@ fn export(args: &[String]) -> Result<bool, String> {
         height,
         &analysis,
         &c41_ffi::Params::default(),
-        options(0.0),
+        options(0.0, 0.0),
     )?;
     let exposed = c41_ffi::export_tiff(
         &pixels,
@@ -547,7 +549,7 @@ fn export(args: &[String]) -> Result<bool, String> {
         height,
         &analysis,
         &c41_ffi::Params::default(),
-        options(-1.0),
+        options(-1.0, 0.0),
     )?;
     let base_path = dir.join("c41-develop.tiff");
     std::fs::write(&base_path, &base).map_err(|e| format!("{}: {e}", base_path.display()))?;
@@ -557,6 +559,21 @@ fn export(args: &[String]) -> Result<bool, String> {
     let rendered = dir.join("cli-from-develop.png");
     run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
     ok &= compare_export("exposure", &exposed, &rendered, args.tolerance)?;
+
+    let contrasted = c41_ffi::export_tiff(
+        &pixels,
+        width,
+        height,
+        &analysis,
+        &c41_ffi::Params::default(),
+        options(0.0, 40.0),
+    )?;
+    let settings = dir.join("contrast.json");
+    std::fs::write(&settings, r#"{"light":{"contrast":40.0}}"#)
+        .map_err(|e| format!("{}: {e}", settings.display()))?;
+    let rendered = dir.join("cli-from-contrast.png");
+    run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
+    ok &= compare_export("contrast", &contrasted, &rendered, args.tolerance)?;
     Ok(ok)
 }
 
@@ -577,12 +594,23 @@ fn compare_export(name: &str, tiff: &[u8], rendered: &Path, tolerance: u8) -> Re
     let mut worst = 0u8;
     let mut sum = 0u64;
     let mut count = 0u64;
-    for (a, b) in reference.iter().zip(&candidate) {
+    let mut worst_at = (0usize, [0u8; 3], [0u8; 3]);
+    for (i, (a, b)) in reference.iter().zip(&candidate).enumerate() {
         for (x, y) in a.iter().zip(b) {
-            worst = worst.max(x.abs_diff(*y));
-            sum += u64::from(x.abs_diff(*y));
+            let d = x.abs_diff(*y);
+            if d > worst {
+                worst = d;
+                worst_at = (i, *a, *b);
+            }
+            sum += u64::from(d);
             count += 1;
         }
+    }
+    if worst > tolerance {
+        println!(
+            "    worst at {}: {:?} vs {:?}",
+            worst_at.0, worst_at.1, worst_at.2
+        );
     }
     let mean = sum as f64 / count.max(1) as f64;
     let passed = worst <= tolerance;
