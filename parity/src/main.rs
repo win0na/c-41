@@ -466,26 +466,38 @@ fn export(args: &[String]) -> Result<bool, String> {
     let measurement =
         c41_ffi::measure_scan(&pixels, width, height, &c41_ffi::ScanSettings::default())?;
     let analysis = c41_ffi::analysis(&measurement, None)?;
+    let mut ok = true;
 
     let mono = c41_ffi::Params {
         monochrome: true,
         ..c41_ffi::Params::default()
     };
-    let mut ok = true;
-    for (name, profile, params) in [
-        ("srgb", c41_ffi::Profile::Srgb, c41_ffi::Params::default()),
+    for (name, profile, params, exposure) in [
+        (
+            "srgb",
+            c41_ffi::Profile::Srgb,
+            c41_ffi::Params::default(),
+            0.0,
+        ),
         (
             "adobe-rgb",
             c41_ffi::Profile::AdobeRgb,
             c41_ffi::Params::default(),
+            0.0,
         ),
         (
             "prophoto",
             c41_ffi::Profile::ProPhoto,
             c41_ffi::Params::default(),
+            0.0,
         ),
-        ("monochrome", c41_ffi::Profile::Srgb, mono),
-        ("linear", c41_ffi::Profile::Srgb, c41_ffi::Params::default()),
+        ("monochrome", c41_ffi::Profile::Srgb, mono, 0.0),
+        (
+            "linear",
+            c41_ffi::Profile::Srgb,
+            c41_ffi::Params::default(),
+            0.0,
+        ),
     ] {
         let tiff = c41_ffi::export_tiff(
             &pixels,
@@ -501,6 +513,7 @@ fn export(args: &[String]) -> Result<bool, String> {
                 },
                 profile,
                 neutral: None,
+                exposure,
             },
         )?;
         let exported = dir.join(format!("c41-{name}.tiff"));
@@ -508,40 +521,76 @@ fn export(args: &[String]) -> Result<bool, String> {
 
         let rendered = dir.join(format!("cli-from-{name}.png"));
         run_cli(&args.cli, &exported, &rendered, args.size, None)?;
-
-        let reference = c41_ffi::decode_rgb(&tiff)?;
-        let candidate = c41_ffi::decode_rgb(
-            &std::fs::read(&rendered).map_err(|e| format!("{}: {e}", rendered.display()))?,
-        )?;
-        if (reference.width, reference.height) != (candidate.width, candidate.height) {
-            return Err(format!(
-                "the CLI wrote {}x{} for {name}; c41 exported {}x{}",
-                candidate.width, candidate.height, reference.width, reference.height
-            ));
-        }
-        let (dw, dh, depth) = (reference.width, reference.height, reference.bit_depth);
-        let reference: Vec<[u8; 3]> = reference.pixels.iter().map(|p| to_srgb8(*p)).collect();
-        let candidate: Vec<[u8; 3]> = candidate.pixels.iter().map(|p| to_srgb8(*p)).collect();
-        let mut worst = 0u8;
-        let mut sum = 0u64;
-        let mut count = 0u64;
-        for (a, b) in reference.iter().zip(&candidate) {
-            for (x, y) in a.iter().zip(b) {
-                worst = worst.max(x.abs_diff(*y));
-                sum += u64::from(x.abs_diff(*y));
-                count += 1;
-            }
-        }
-        let mean = sum as f64 / count.max(1) as f64;
-        let passed = worst <= args.tolerance;
-        ok &= passed;
-        println!(
-            "  {name}: {dw}x{dh}, {depth}-bit, max {worst} of 255, mean {mean:.2}, tolerance {}, {}",
-            args.tolerance,
-            if passed { "ok" } else { "FAIL" }
-        );
+        ok &= compare_export(name, &tiff, &rendered, args.tolerance)?;
     }
+
+    // Non-identity develop: c41 applies -1 EV itself; the CLI applies the same
+    // setting to c41's unexposed export. Comparing those two compares the
+    // develop stages, not one implementation against itself.
+    let options = |exposure| c41_ffi::ExportOptions {
+        encoding: c41_ffi::Encoding::Srgb,
+        profile: c41_ffi::Profile::Srgb,
+        neutral: None,
+        exposure,
+    };
+    let base = c41_ffi::export_tiff(
+        &pixels,
+        width,
+        height,
+        &analysis,
+        &c41_ffi::Params::default(),
+        options(0.0),
+    )?;
+    let exposed = c41_ffi::export_tiff(
+        &pixels,
+        width,
+        height,
+        &analysis,
+        &c41_ffi::Params::default(),
+        options(-1.0),
+    )?;
+    let base_path = dir.join("c41-develop.tiff");
+    std::fs::write(&base_path, &base).map_err(|e| format!("{}: {e}", base_path.display()))?;
+    let settings = dir.join("exposure.json");
+    std::fs::write(&settings, r#"{"light":{"exposure":-1.0}}"#)
+        .map_err(|e| format!("{}: {e}", settings.display()))?;
+    let rendered = dir.join("cli-from-develop.png");
+    run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
+    ok &= compare_export("exposure", &exposed, &rendered, args.tolerance)?;
     Ok(ok)
+}
+
+fn compare_export(name: &str, tiff: &[u8], rendered: &Path, tolerance: u8) -> Result<bool, String> {
+    let reference = c41_ffi::decode_rgb(tiff)?;
+    let candidate = c41_ffi::decode_rgb(
+        &std::fs::read(rendered).map_err(|e| format!("{}: {e}", rendered.display()))?,
+    )?;
+    if (reference.width, reference.height) != (candidate.width, candidate.height) {
+        return Err(format!(
+            "the CLI wrote {}x{} for {name}; c41 exported {}x{}",
+            candidate.width, candidate.height, reference.width, reference.height
+        ));
+    }
+    let (dw, dh, depth) = (reference.width, reference.height, reference.bit_depth);
+    let reference: Vec<[u8; 3]> = reference.pixels.iter().map(|p| to_srgb8(*p)).collect();
+    let candidate: Vec<[u8; 3]> = candidate.pixels.iter().map(|p| to_srgb8(*p)).collect();
+    let mut worst = 0u8;
+    let mut sum = 0u64;
+    let mut count = 0u64;
+    for (a, b) in reference.iter().zip(&candidate) {
+        for (x, y) in a.iter().zip(b) {
+            worst = worst.max(x.abs_diff(*y));
+            sum += u64::from(x.abs_diff(*y));
+            count += 1;
+        }
+    }
+    let mean = sum as f64 / count.max(1) as f64;
+    let passed = worst <= tolerance;
+    println!(
+        "  {name}: {dw}x{dh}, {depth}-bit, max {worst} of 255, mean {mean:.2}, tolerance {tolerance}, {}",
+        if passed { "ok" } else { "FAIL" }
+    );
+    Ok(passed)
 }
 
 fn to_srgb8(pixel: [f32; 3]) -> [u8; 3] {

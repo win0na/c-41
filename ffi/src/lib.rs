@@ -180,6 +180,8 @@ pub struct ExportOptions {
     pub profile: Profile,
     /// Overrides the measured film base, as the neutral picker does.
     pub neutral: Option<[f32; 3]>,
+    /// Exposure in stops, applied in linear light after inversion.
+    pub exposure: f32,
 }
 
 fn encode_for_profile(pixel: [f32; 3], options: ExportOptions) -> [f32; 3] {
@@ -187,6 +189,8 @@ fn encode_for_profile(pixel: [f32; 3], options: ExportOptions) -> [f32; 3] {
         Encoding::Srgb => pixel.map(|value| Trc::Srgb.to_linear(value)),
         Encoding::Linear => pixel,
     };
+    let gain = options.exposure.exp2();
+    let linear = linear.map(|value| value * gain);
     let target = options.profile.named().rgb_space();
     let matrix = NamedSpace::Srgb.rgb_space().to_space(&target);
     let trc = options.profile.trc();
@@ -277,6 +281,7 @@ mod tests {
                 encoding: Encoding::Linear,
                 profile,
                 neutral: None,
+                exposure: 0.0,
             };
             let tiff = export_samples(&converted, w, h, options).unwrap();
             let decoded = decode_rgb(&tiff).unwrap();
@@ -289,6 +294,67 @@ mod tests {
                 .fold(0.0f32, f32::max);
             assert!(worst < 2e-3, "{profile:?} drifted by {worst}");
         }
+    }
+
+    #[test]
+    fn exposure_scales_linear_light() {
+        let pixels = vec![[0.5f32, 0.25, 0.1]; 4];
+        let plain = export_samples(
+            &pixels,
+            2,
+            2,
+            ExportOptions {
+                encoding: Encoding::Linear,
+                profile: Profile::Srgb,
+                neutral: None,
+                exposure: 0.0,
+            },
+        )
+        .unwrap();
+        let dark = export_samples(
+            &pixels,
+            2,
+            2,
+            ExportOptions {
+                encoding: Encoding::Linear,
+                profile: Profile::Srgb,
+                neutral: None,
+                exposure: -1.0,
+            },
+        )
+        .unwrap();
+        let a = decode_rgb(&plain).unwrap().pixels[0][0];
+        let b = decode_rgb(&dark).unwrap().pixels[0][0];
+        assert!((b - a * 0.5).abs() < 2e-3, "{a} became {b}");
+
+        let displayed = vec![[0.5f32, 0.25, 0.1]; 4];
+        let plain = export_samples(
+            &displayed,
+            2,
+            2,
+            ExportOptions {
+                encoding: Encoding::Srgb,
+                profile: Profile::Srgb,
+                neutral: None,
+                exposure: 0.0,
+            },
+        )
+        .unwrap();
+        let dark = export_samples(
+            &displayed,
+            2,
+            2,
+            ExportOptions {
+                encoding: Encoding::Srgb,
+                profile: Profile::Srgb,
+                neutral: None,
+                exposure: -1.0,
+            },
+        )
+        .unwrap();
+        let a = decode_rgb(&plain).unwrap().pixels[0][0];
+        let b = decode_rgb(&dark).unwrap().pixels[0][0];
+        assert!((b - a * 0.5).abs() < 2e-3, "display: {a} became {b}");
     }
 
     #[test]

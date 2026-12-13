@@ -56,7 +56,9 @@ path on synthetic negatives. The CLI mode renders a generated fixture through
 the vendored `lightcraft-cli` twice, proves the bytes repeat, and compares a
 candidate PNG when one is given. The export mode writes a 16-bit TIFF in sRGB,
 Adobe RGB, or ProPhoto from the c41 boundary, renders each file through the
-CLI, and compares the two.
+CLI, and compares the two. One case applies one stop of exposure in c41 and the
+same setting through the CLI, so a non-identity develop is compared across
+implementations.
 `./scripts/check.sh` builds the CLI and runs all three, so the reference and
 the boundary are checked together. The GPU pipeline joins when the Metal path
 lands.
