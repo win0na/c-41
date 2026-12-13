@@ -360,6 +360,20 @@ mod tests {
     }
 
     #[test]
+    fn writes_a_named_icc_profile() {
+        for choice in [
+            ProfileChoice::Srgb,
+            ProfileChoice::AdobeRgb,
+            ProfileChoice::ProPhoto,
+        ] {
+            let icc = profile_icc(choice);
+            assert!(icc.len() > 128, "{choice:?} is {} bytes", icc.len());
+            assert_eq!(&icc[36..40], b"acsp", "{choice:?} is not an ICC profile");
+            assert_eq!(&icc[16..20], b"RGB ", "{choice:?} is not an RGB profile");
+        }
+    }
+
+    #[test]
     fn finds_a_bright_speck() {
         let (w, h) = (32u32, 32u32);
         let mut rgba = vec![0u8; (w * h * 4) as usize];
@@ -925,6 +939,15 @@ impl From<ProfileChoice> for Profile {
             ProfileChoice::ProPhoto => Profile::ProPhoto,
         }
     }
+}
+
+/// The ICC profile bytes an export embeds for a named space.
+///
+/// The TIFF writer and the contact-sheet PDF use the same bytes, so a print
+/// and a file carry an identical profile.
+#[uniffi::export]
+pub fn profile_icc(profile: ProfileChoice) -> Vec<u8> {
+    lightcraft_codecs::icc::write_named(Profile::from(profile).named())
 }
 
 /// The output space the preview is soft proofed against.

@@ -263,6 +263,11 @@ RustBuffer uniffi_c41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, 
 RustBuffer uniffi_c41_ffi_fn_func_heal_dust(RustBuffer pixels, uint32_t width, uint32_t height, RustBuffer spots, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_PROFILE_ICC
+#define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_PROFILE_ICC
+RustBuffer uniffi_c41_ffi_fn_func_profile_icc(RustBuffer profile, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_ALLOC
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_ALLOC
 RustBuffer ffi_c41_ffi_rustbuffer_alloc(uint64_t size, RustCallStatus *_Nonnull out_status
@@ -544,6 +549,12 @@ uint16_t uniffi_c41_ffi_checksum_func_develop_tiff(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_HEAL_DUST
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_HEAL_DUST
 uint16_t uniffi_c41_ffi_checksum_func_heal_dust(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_PROFILE_ICC
+#define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_PROFILE_ICC
+uint16_t uniffi_c41_ffi_checksum_func_profile_icc(void
     
 );
 #endif

@@ -1101,6 +1101,20 @@ public func healDust(pixels: Data, width: UInt32, height: UInt32, spots: [DustSp
     )
 })
 }
+/**
+ * The ICC profile bytes an export embeds for a named space.
+ *
+ * The TIFF writer and the contact-sheet PDF use the same bytes, so a print
+ * and a file carry an identical profile.
+ */
+public func profileIcc(profile: ProfileChoice) -> Data  {
+    return try!  FfiConverterData.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_c41_ffi_fn_func_profile_icc(
+        FfiConverterTypeProfileChoice_lower(profile),uniffiCallStatus
+    )
+})
+}
 
 private enum InitializationResult {
     case ok
@@ -1127,6 +1141,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_c41_ffi_checksum_func_heal_dust() != 32691) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_c41_ffi_checksum_func_profile_icc() != 28811) {
         return InitializationResult.apiChecksumMismatch
     }
 
