@@ -52,7 +52,8 @@ public enum EngineDevelop {
         grain: Double,
         vignette: Double,
         sharpen: Double,
-        mask: Double
+        mask: Double,
+        halation: Double
     ) throws -> EnginePreview {
         let preview = try developPreview(
             scan: scan,
@@ -64,7 +65,8 @@ public enum EngineDevelop {
             grain: Float(grain),
             vignette: Float(vignette),
             sharpen: Float(sharpen),
-            sharpenMask: Float(mask)
+            sharpenMask: Float(mask),
+            halation: Float(halation)
         )
         return EnginePreview(
             width: Int(preview.width),
@@ -124,7 +126,8 @@ public enum EngineDevelop {
         grain: Double,
         vignette: Double,
         sharpen: Double,
-        mask: Double
+        mask: Double,
+        halation: Double
     ) throws -> Data {
         try developTiff(
             scan: scan,
@@ -137,7 +140,8 @@ public enum EngineDevelop {
             grain: Float(grain),
             vignette: Float(vignette),
             sharpen: Float(sharpen),
-            sharpenMask: Float(mask)
+            sharpenMask: Float(mask),
+            halation: Float(halation)
         )
     }
 }

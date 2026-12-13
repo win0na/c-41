@@ -33,6 +33,7 @@ struct DevelopSettings: Equatable {
     var vignette = 0.0
     var sharpen = 0.0
     var sharpenMask = 0.0
+    var halation = 0.0
 }
 
 public struct DevelopView: View {
@@ -108,7 +109,8 @@ public struct DevelopView: View {
                         grain: values.grain,
                         vignette: values.vignette,
                         sharpen: values.sharpen,
-                        mask: values.sharpenMask
+                        mask: values.sharpenMask,
+                        halation: values.halation
                     )
                 }.value
                 self.preview = preview
@@ -237,6 +239,7 @@ public struct DevelopView: View {
                     slider("Sharpen", value: $settings.sharpen, range: 0...100)
                     slider("Mask", value: $settings.sharpenMask, range: 0...100)
                     slider("Grain", value: $settings.grain, range: 0...100)
+                    slider("Halation", value: $settings.halation, range: 0...100)
                     Text("Dust")
                         .font(.headline)
                     HStack {
@@ -312,7 +315,8 @@ public struct DevelopView: View {
                     grain: values.grain,
                     vignette: values.vignette,
                     sharpen: values.sharpen,
-                    mask: values.sharpenMask
+                    mask: values.sharpenMask,
+                    halation: values.halation
                 )
             }.value
             guard let data else { return }

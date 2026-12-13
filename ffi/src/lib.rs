@@ -404,6 +404,22 @@ mod tests {
     }
 
     #[test]
+    fn halation_bleeds_bright_highlights() {
+        let (width, height) = (16usize, 16usize);
+        let mut pixels = vec![[0.0f32; 3]; width * height];
+        for y in 7..9 {
+            for x in 7..9 {
+                pixels[y * width + x] = [1.0; 3];
+            }
+        }
+        let glow = add_halation(pixels.clone(), width, height, 100.0);
+        assert!(glow[7 * width + 6][0] > 0.0, "the neighbour picks up light");
+        assert_eq!(add_halation(pixels.clone(), width, height, 0.0), pixels);
+        let flat = vec![[0.0f32; 3]; width * height];
+        assert_eq!(add_halation(flat.clone(), width, height, 100.0), flat);
+    }
+
+    #[test]
     fn sharpening_raises_edge_contrast() {
         let (width, height) = (8usize, 8usize);
         let mut pixels = vec![[0.2f32; 3]; width * height];
@@ -467,10 +483,11 @@ mod tests {
             0.0,
             0.0,
             0.0,
+            0.0,
         )
         .unwrap();
         let inverted =
-            develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0).unwrap();
+            develop_preview(scan, 0.0, 0.0, 0.0, false, true, 0.0, 0.0, 0.0, 0.0, 0.0).unwrap();
         let light = &positive.rgba[0..4];
         let dark = &inverted.rgba[0..4];
         assert!(light.iter().take(3).all(|v| *v > 200), "{light:?}");
@@ -683,6 +700,7 @@ pub fn develop_preview(
     vignette: f32,
     sharpen: f32,
     sharpen_mask: f32,
+    halation: f32,
 ) -> Result<Preview, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -729,6 +747,12 @@ pub fn develop_preview(
         decoded.height as usize,
         sharpen,
         sharpen_mask,
+    );
+    let converted = add_halation(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        halation,
     );
     let tone =
         (options.contrast != 0.0).then(|| ToneMap::display(f64::from(options.contrast), 0.0, 0.0));
@@ -990,6 +1014,67 @@ fn add_sharpen(
     pixels
 }
 
+/// Add a blurred highlight glow in linear light.
+fn add_halation(
+    mut pixels: Vec<[f32; 3]>,
+    width: usize,
+    height: usize,
+    amount: f32,
+) -> Vec<[f32; 3]> {
+    if amount <= 0.0 || width < 3 || height < 3 {
+        return pixels;
+    }
+    let mut glow = vec![0.0f32; width * height];
+    for (index, pixel) in pixels.iter().enumerate() {
+        let luma = 0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2];
+        if luma > 0.7 {
+            glow[index] = ((luma - 0.7) / 0.3).min(1.0);
+        }
+    }
+    let radius = (width.min(height) / 64).max(1);
+    let blurred = box_blur(&glow, width, height, radius);
+    let strength = (amount / 100.0).clamp(0.0, 1.0) * 0.5;
+    for (index, pixel) in pixels.iter_mut().enumerate() {
+        let delta = blurred[index] * strength;
+        for value in pixel.iter_mut() {
+            *value = (*value + delta).clamp(0.0, 1.0);
+        }
+    }
+    pixels
+}
+
+/// A separable box blur, used only by halation.
+fn box_blur(source: &[f32], width: usize, height: usize, radius: usize) -> Vec<f32> {
+    let mut horizontal = vec![0.0f32; source.len()];
+    for y in 0..height {
+        let row = &source[y * width..(y + 1) * width];
+        let mut prefix = Vec::with_capacity(width + 1);
+        prefix.push(0.0);
+        for value in row {
+            prefix.push(prefix[prefix.len() - 1] + value);
+        }
+        for x in 0..width {
+            let low = x.saturating_sub(radius);
+            let high = (x + radius + 1).min(width);
+            horizontal[y * width + x] = (prefix[high] - prefix[low]) / (high - low) as f32;
+        }
+    }
+    let mut out = vec![0.0f32; source.len()];
+    for x in 0..width {
+        let mut prefix = Vec::with_capacity(height + 1);
+        prefix.push(0.0);
+        for y in 0..height {
+            prefix.push(prefix[prefix.len() - 1] + horizontal[y * width + x]);
+        }
+        for y in 0..height {
+            let low = y.saturating_sub(radius);
+            let high = (y + radius + 1).min(height);
+            out[y * width + x] = (prefix[high] - prefix[low]) / (high - low) as f32;
+        }
+    }
+    out
+}
+
 fn grain_at(x: usize, y: usize) -> f32 {
     let mut bits = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
@@ -1030,6 +1115,7 @@ pub fn develop_tiff(
     vignette: f32,
     sharpen: f32,
     sharpen_mask: f32,
+    halation: f32,
 ) -> Result<Vec<u8>, DevelopError> {
     let decoded = decode_rgb(&scan).map_err(failed)?;
     let measurement = measure_scan(
@@ -1076,6 +1162,12 @@ pub fn develop_tiff(
         decoded.height as usize,
         sharpen,
         sharpen_mask,
+    );
+    let converted = add_halation(
+        converted,
+        decoded.width as usize,
+        decoded.height as usize,
+        halation,
     );
     export_samples(&converted, decoded.width, decoded.height, options).map_err(failed)
 }
