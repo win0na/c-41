@@ -1,6 +1,6 @@
 # Architecture
 
-c41 is a native film-scan editor for iPhone and iPad. The app owns the
+C-41 is a native film-scan editor for iPhone and iPad. The app owns the
 interface; the engine owns the image math. The boundary is one Swift module and
 one generated UniFFI target, so the UI never reaches into Rust.
 
@@ -21,11 +21,11 @@ The package ships `C41App`, `C41UI`, and `C41Engine` today. The feature modules
 join as their views land.
 - `engine/` is a git submodule at a pinned LightCraft revision. Local patches
   live in `patches/` and are rebased when the pin moves.
-- `ffi/` holds `c41-ffi`, a small crate with its own workspace. It depends on
+- `ffi/` holds `C41-ffi`, a small crate with its own workspace. It depends on
   the engine by path, wraps the film and render calls, and is the only place
   that knows about Swift. UniFFI bindings are generated from it.
 
-The engine has no C ABI upstream. `c41-ffi` exposes the session and render jobs
+The engine has no C ABI upstream. `C41-ffi` exposes the session and render jobs
 through UniFFI. It stays outside the UI modules.
 
 ## Display
@@ -47,17 +47,17 @@ and it does not change the presenter contract.
 
 Inversion runs before develop, in scene-referred linear space. The engine's
 `lightcraft-film` crate holds the negative model: the film base, levels in
-density space, the orange mask, presets, B&W, and tone. c41 wraps that crate in
-`c41-ffi` and does not reimplement the maths. The app supplies the border
+density space, the orange mask, presets, B&W, and tone. C-41 wraps that crate in
+`C41-ffi` and does not reimplement the maths. The app supplies the border
 sample and the neutral picker, and owns the review queue and the presentation.
 
-The parity harness compares the table path in `c41-ffi` with the crate's exact
+The parity harness compares the table path in `C41-ffi` with the crate's exact
 path on synthetic negatives. The CLI mode renders a generated fixture through
 the vendored `lightcraft-cli` twice, proves the bytes repeat, and compares a
 candidate PNG when one is given. The export mode writes a 16-bit TIFF in sRGB,
-Adobe RGB, or ProPhoto from the c41 boundary, renders each file through the
+Adobe RGB, or ProPhoto from the C-41 boundary, renders each file through the
 CLI, and compares the two. Three cases apply one stop of exposure, 40 points
-of contrast, and 40 points of saturation in c41 while the CLI applies the same
+of contrast, and 40 points of saturation in C-41 while the CLI applies the same
 settings to the unexposed base, so a non-identity develop is compared across
 implementations.
 `./scripts/check.sh` builds the CLI and runs all three, so the reference and
@@ -133,7 +133,7 @@ installs with `pymobiledevice3`.
 
 ## Legal
 
-c41 is MIT OR Apache-2.0. LightCraft is MIT OR Apache-2.0, and its copyright and
+C-41 is MIT OR Apache-2.0. LightCraft is MIT OR Apache-2.0, and its copyright and
 NOTICE travel with the binary. The LightCraft name appears in legal notices and
 repository docs, not in the app name, icon, or store copy.
 

@@ -245,322 +245,322 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DETECT_DUST
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DETECT_DUST
-RustBuffer uniffi_c41_ffi_fn_func_detect_dust(RustBuffer pixels, uint32_t width, uint32_t height, float threshold, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_C41_ffi_fn_func_detect_dust(RustBuffer pixels, uint32_t width, uint32_t height, float threshold, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
-RustBuffer uniffi_c41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, RustBuffer proof, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_C41_ffi_fn_func_develop_preview(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, RustBuffer proof, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
-RustBuffer uniffi_c41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, float output_sharpen, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, uint32_t long_edge, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_C41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, float output_sharpen, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, uint32_t long_edge, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_HEAL_DUST
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_HEAL_DUST
-RustBuffer uniffi_c41_ffi_fn_func_heal_dust(RustBuffer pixels, uint32_t width, uint32_t height, RustBuffer spots, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_C41_ffi_fn_func_heal_dust(RustBuffer pixels, uint32_t width, uint32_t height, RustBuffer spots, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_PROFILE_ICC
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_PROFILE_ICC
-RustBuffer uniffi_c41_ffi_fn_func_profile_icc(RustBuffer profile, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_C41_ffi_fn_func_profile_icc(RustBuffer profile, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_ALLOC
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_ALLOC
-RustBuffer ffi_c41_ffi_rustbuffer_alloc(uint64_t size, RustCallStatus *_Nonnull out_status
+RustBuffer ffi_C41_ffi_rustbuffer_alloc(uint64_t size, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_FROM_BYTES
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_FROM_BYTES
-RustBuffer ffi_c41_ffi_rustbuffer_from_bytes(ForeignBytes bytes, RustCallStatus *_Nonnull out_status
+RustBuffer ffi_C41_ffi_rustbuffer_from_bytes(ForeignBytes bytes, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_FREE
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_FREE
-void ffi_c41_ffi_rustbuffer_free(RustBuffer buf, RustCallStatus *_Nonnull out_status
+void ffi_C41_ffi_rustbuffer_free(RustBuffer buf, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_RESERVE
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUSTBUFFER_RESERVE
-RustBuffer ffi_c41_ffi_rustbuffer_reserve(RustBuffer buf, uint64_t additional, RustCallStatus *_Nonnull out_status
+RustBuffer ffi_C41_ffi_rustbuffer_reserve(RustBuffer buf, uint64_t additional, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U8
-void ffi_c41_ffi_rust_future_poll_u8(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_u8(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U8
-void ffi_c41_ffi_rust_future_cancel_u8(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_u8(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U8
-void ffi_c41_ffi_rust_future_free_u8(uint64_t handle
+void ffi_C41_ffi_rust_future_free_u8(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U8
-uint8_t ffi_c41_ffi_rust_future_complete_u8(uint64_t handle, RustCallStatus *_Nonnull out_status
+uint8_t ffi_C41_ffi_rust_future_complete_u8(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I8
-void ffi_c41_ffi_rust_future_poll_i8(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_i8(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I8
-void ffi_c41_ffi_rust_future_cancel_i8(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_i8(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I8
-void ffi_c41_ffi_rust_future_free_i8(uint64_t handle
+void ffi_C41_ffi_rust_future_free_i8(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I8
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I8
-int8_t ffi_c41_ffi_rust_future_complete_i8(uint64_t handle, RustCallStatus *_Nonnull out_status
+int8_t ffi_C41_ffi_rust_future_complete_i8(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U16
-void ffi_c41_ffi_rust_future_poll_u16(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_u16(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U16
-void ffi_c41_ffi_rust_future_cancel_u16(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_u16(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U16
-void ffi_c41_ffi_rust_future_free_u16(uint64_t handle
+void ffi_C41_ffi_rust_future_free_u16(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U16
-uint16_t ffi_c41_ffi_rust_future_complete_u16(uint64_t handle, RustCallStatus *_Nonnull out_status
+uint16_t ffi_C41_ffi_rust_future_complete_u16(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I16
-void ffi_c41_ffi_rust_future_poll_i16(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_i16(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I16
-void ffi_c41_ffi_rust_future_cancel_i16(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_i16(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I16
-void ffi_c41_ffi_rust_future_free_i16(uint64_t handle
+void ffi_C41_ffi_rust_future_free_i16(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I16
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I16
-int16_t ffi_c41_ffi_rust_future_complete_i16(uint64_t handle, RustCallStatus *_Nonnull out_status
+int16_t ffi_C41_ffi_rust_future_complete_i16(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U32
-void ffi_c41_ffi_rust_future_poll_u32(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_u32(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U32
-void ffi_c41_ffi_rust_future_cancel_u32(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_u32(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U32
-void ffi_c41_ffi_rust_future_free_u32(uint64_t handle
+void ffi_C41_ffi_rust_future_free_u32(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U32
-uint32_t ffi_c41_ffi_rust_future_complete_u32(uint64_t handle, RustCallStatus *_Nonnull out_status
+uint32_t ffi_C41_ffi_rust_future_complete_u32(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I32
-void ffi_c41_ffi_rust_future_poll_i32(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_i32(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I32
-void ffi_c41_ffi_rust_future_cancel_i32(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_i32(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I32
-void ffi_c41_ffi_rust_future_free_i32(uint64_t handle
+void ffi_C41_ffi_rust_future_free_i32(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I32
-int32_t ffi_c41_ffi_rust_future_complete_i32(uint64_t handle, RustCallStatus *_Nonnull out_status
+int32_t ffi_C41_ffi_rust_future_complete_i32(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_U64
-void ffi_c41_ffi_rust_future_poll_u64(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_u64(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_U64
-void ffi_c41_ffi_rust_future_cancel_u64(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_u64(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_U64
-void ffi_c41_ffi_rust_future_free_u64(uint64_t handle
+void ffi_C41_ffi_rust_future_free_u64(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_U64
-uint64_t ffi_c41_ffi_rust_future_complete_u64(uint64_t handle, RustCallStatus *_Nonnull out_status
+uint64_t ffi_C41_ffi_rust_future_complete_u64(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_I64
-void ffi_c41_ffi_rust_future_poll_i64(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_i64(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_I64
-void ffi_c41_ffi_rust_future_cancel_i64(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_i64(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_I64
-void ffi_c41_ffi_rust_future_free_i64(uint64_t handle
+void ffi_C41_ffi_rust_future_free_i64(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_I64
-int64_t ffi_c41_ffi_rust_future_complete_i64(uint64_t handle, RustCallStatus *_Nonnull out_status
+int64_t ffi_C41_ffi_rust_future_complete_i64(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_F32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_F32
-void ffi_c41_ffi_rust_future_poll_f32(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_f32(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_F32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_F32
-void ffi_c41_ffi_rust_future_cancel_f32(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_f32(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_F32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_F32
-void ffi_c41_ffi_rust_future_free_f32(uint64_t handle
+void ffi_C41_ffi_rust_future_free_f32(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_F32
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_F32
-float ffi_c41_ffi_rust_future_complete_f32(uint64_t handle, RustCallStatus *_Nonnull out_status
+float ffi_C41_ffi_rust_future_complete_f32(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_F64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_F64
-void ffi_c41_ffi_rust_future_poll_f64(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_f64(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_F64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_F64
-void ffi_c41_ffi_rust_future_cancel_f64(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_f64(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_F64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_F64
-void ffi_c41_ffi_rust_future_free_f64(uint64_t handle
+void ffi_C41_ffi_rust_future_free_f64(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_F64
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_F64
-double ffi_c41_ffi_rust_future_complete_f64(uint64_t handle, RustCallStatus *_Nonnull out_status
+double ffi_C41_ffi_rust_future_complete_f64(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_RUST_BUFFER
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_RUST_BUFFER
-void ffi_c41_ffi_rust_future_poll_rust_buffer(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_rust_buffer(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_RUST_BUFFER
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_RUST_BUFFER
-void ffi_c41_ffi_rust_future_cancel_rust_buffer(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_rust_buffer(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_RUST_BUFFER
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_RUST_BUFFER
-void ffi_c41_ffi_rust_future_free_rust_buffer(uint64_t handle
+void ffi_C41_ffi_rust_future_free_rust_buffer(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_RUST_BUFFER
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_RUST_BUFFER
-RustBuffer ffi_c41_ffi_rust_future_complete_rust_buffer(uint64_t handle, RustCallStatus *_Nonnull out_status
+RustBuffer ffi_C41_ffi_rust_future_complete_rust_buffer(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_VOID
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_POLL_VOID
-void ffi_c41_ffi_rust_future_poll_void(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
+void ffi_C41_ffi_rust_future_poll_void(uint64_t handle, UniffiRustFutureContinuationCallback _Nonnull callback, uint64_t callback_data
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_VOID
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_CANCEL_VOID
-void ffi_c41_ffi_rust_future_cancel_void(uint64_t handle
+void ffi_C41_ffi_rust_future_cancel_void(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_VOID
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_FREE_VOID
-void ffi_c41_ffi_rust_future_free_void(uint64_t handle
+void ffi_C41_ffi_rust_future_free_void(uint64_t handle
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_VOID
 #define UNIFFI_FFIDEF_FFI_C41_FFI_RUST_FUTURE_COMPLETE_VOID
-void ffi_c41_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
+void ffi_C41_ffi_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DETECT_DUST
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DETECT_DUST
-uint16_t uniffi_c41_ffi_checksum_func_detect_dust(void
+uint16_t uniffi_C41_ffi_checksum_func_detect_dust(void
     
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_PREVIEW
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_PREVIEW
-uint16_t uniffi_c41_ffi_checksum_func_develop_preview(void
+uint16_t uniffi_C41_ffi_checksum_func_develop_preview(void
     
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_TIFF
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_DEVELOP_TIFF
-uint16_t uniffi_c41_ffi_checksum_func_develop_tiff(void
+uint16_t uniffi_C41_ffi_checksum_func_develop_tiff(void
     
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_HEAL_DUST
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_HEAL_DUST
-uint16_t uniffi_c41_ffi_checksum_func_heal_dust(void
+uint16_t uniffi_C41_ffi_checksum_func_heal_dust(void
     
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_PROFILE_ICC
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_CHECKSUM_FUNC_PROFILE_ICC
-uint16_t uniffi_c41_ffi_checksum_func_profile_icc(void
+uint16_t uniffi_C41_ffi_checksum_func_profile_icc(void
     
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_C41_FFI_UNIFFI_CONTRACT_VERSION
 #define UNIFFI_FFIDEF_FFI_C41_FFI_UNIFFI_CONTRACT_VERSION
-uint32_t ffi_c41_ffi_uniffi_contract_version(void
+uint32_t ffi_C41_ffi_uniffi_contract_version(void
     
 );
 #endif

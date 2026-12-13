@@ -1,5 +1,8 @@
-//! The c41 engine boundary.
+#![allow(non_snake_case)]
+
+//! The C41 engine boundary.
 //!
+//! The crate keeps the project name, which Rust would write in snake case.
 //! Swift never reaches into the vendored engine directly. This crate is the one
 //! place that calls it, and the UniFFI bindings are generated from here. The film
 //! functions mirror `lightcraft-film`: measure a scan once, then convert every

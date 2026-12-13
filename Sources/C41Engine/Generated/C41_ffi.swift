@@ -8,8 +8,8 @@ import Foundation
 // Depending on the consumer's build setup, the low-level FFI code
 // might be in a separate module, or it might be compiled inline into
 // this module. This is a bit of light hackery to work with both.
-#if canImport(c41_ffiFFI)
-import c41_ffiFFI
+#if canImport(C41_ffiFFI)
+import C41_ffiFFI
 #endif
 
 fileprivate extension RustBuffer {
@@ -26,13 +26,13 @@ fileprivate extension RustBuffer {
     }
 
     static func from(_ ptr: UnsafeBufferPointer<UInt8>) -> RustBuffer {
-        try! rustCall { ffi_c41_ffi_rustbuffer_from_bytes(ForeignBytes(bufferPointer: ptr), $0) }
+        try! rustCall { ffi_C41_ffi_rustbuffer_from_bytes(ForeignBytes(bufferPointer: ptr), $0) }
     }
 
     // Frees the buffer in place.
     // The buffer must not be used after this is called.
     func deallocate() {
-        try! rustCall { ffi_c41_ffi_rustbuffer_free(self, $0) }
+        try! rustCall { ffi_C41_ffi_rustbuffer_free(self, $0) }
     }
 }
 
@@ -1007,7 +1007,7 @@ fileprivate struct FfiConverterSequenceTypeDustSpot: FfiConverterRustBuffer {
 public func detectDust(pixels: Data, width: UInt32, height: UInt32, threshold: Float) -> [DustSpot]  {
     return try!  FfiConverterSequenceTypeDustSpot.lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_c41_ffi_fn_func_detect_dust(
+    uniffi_C41_ffi_fn_func_detect_dust(
         FfiConverterData.lower(pixels),
         FfiConverterUInt32.lower(width),
         FfiConverterUInt32.lower(height),
@@ -1021,7 +1021,7 @@ public func detectDust(pixels: Data, width: UInt32, height: UInt32, threshold: F
 public func developPreview(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, proof: ProofChoice, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float)throws  -> Preview  {
     return try  FfiConverterTypePreview_lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
-    uniffi_c41_ffi_fn_func_develop_preview(
+    uniffi_C41_ffi_fn_func_develop_preview(
         FfiConverterData.lower(scan),
         FfiConverterFloat.lower(exposure),
         FfiConverterFloat.lower(contrast),
@@ -1056,7 +1056,7 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
 public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float, longEdge: UInt32)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
-    uniffi_c41_ffi_fn_func_develop_tiff(
+    uniffi_C41_ffi_fn_func_develop_tiff(
         FfiConverterData.lower(scan),
         FfiConverterFloat.lower(exposure),
         FfiConverterFloat.lower(contrast),
@@ -1093,7 +1093,7 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
 public func healDust(pixels: Data, width: UInt32, height: UInt32, spots: [DustSpot]) -> Data  {
     return try!  FfiConverterData.lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_c41_ffi_fn_func_heal_dust(
+    uniffi_C41_ffi_fn_func_heal_dust(
         FfiConverterData.lower(pixels),
         FfiConverterUInt32.lower(width),
         FfiConverterUInt32.lower(height),
@@ -1110,7 +1110,7 @@ public func healDust(pixels: Data, width: UInt32, height: UInt32, spots: [DustSp
 public func profileIcc(profile: ProfileChoice) -> Data  {
     return try!  FfiConverterData.lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_c41_ffi_fn_func_profile_icc(
+    uniffi_C41_ffi_fn_func_profile_icc(
         FfiConverterTypeProfileChoice_lower(profile),uniffiCallStatus
     )
 })
@@ -1127,23 +1127,23 @@ private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
     let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
-    let scaffolding_contract_version = ffi_c41_ffi_uniffi_contract_version()
+    let scaffolding_contract_version = ffi_C41_ffi_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_detect_dust() != 18046) {
+    if (uniffi_C41_ffi_checksum_func_detect_dust() != 646) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_preview() != 36356) {
+    if (uniffi_C41_ffi_checksum_func_develop_preview() != 19974) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_develop_tiff() != 64302) {
+    if (uniffi_C41_ffi_checksum_func_develop_tiff() != 24935) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_heal_dust() != 32691) {
+    if (uniffi_C41_ffi_checksum_func_heal_dust() != 50363) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_c41_ffi_checksum_func_profile_icc() != 28811) {
+    if (uniffi_C41_ffi_checksum_func_profile_icc() != 29340) {
         return InitializationResult.apiChecksumMismatch
     }
 

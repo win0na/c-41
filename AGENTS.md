@@ -1,4 +1,4 @@
-# Working in c41
+# Working in c-41
 
 Read [README.md](README.md) for what the app is and
 [docs/architecture.md](docs/architecture.md) for why it is built this way. This
@@ -6,7 +6,7 @@ file covers changing the repository. Docs follow [docs/writing.md](docs/writing.
 
 ## What this is
 
-c41 is a native iPhone and iPad film-scan editor. SwiftUI owns the views,
+C-41 is a native iPhone and iPad film-scan editor. SwiftUI owns the views,
 controls, and chrome. Metal draws the canvas. The Rust LightCraft engine owns
 decode, develop, and export through a UniFFI boundary. The app covers Library,
 Develop, and Print, with a full film lab: C41 and B&W inversion, dust and scratch
@@ -14,7 +14,8 @@ removal, grain, scanner ICC, soft proof, and contact sheets.
 
 GitHub Actions builds the app and runs the simulator. Local work uses the
 shared Rust, Swift, and docs checks, with `anix ios build` as an optional Linux
-build. No Mac is required. The repository and app name are `c41`, lowercase.
+build. No Mac is required. The repository and app directory are `c-41`. The app
+name is `C-41`.
 
 ## Checks
 
@@ -49,7 +50,7 @@ To exercise the CLI reference, build `lightcraft-cli` and run
   `C41Engine`.
 - Metal presents the preview. Keep one command buffer per frame, and never copy
   a full-resolution image through the CPU per frame.
-- The engine owns develop and export. c41 owns film inversion, dust review,
+- The engine owns develop and export. C-41 owns film inversion, dust review,
   presentation, and the native interface.
 - Follow the Apple Human Interface Guidelines: system navigation, system
   controls, Dynamic Type, VoiceOver, keyboard, and Pencil Pro.

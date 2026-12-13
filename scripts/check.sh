@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The c41 gate: the Rust boundary, the Swift modules, and the docs.
+# The C-41 gate: the Rust boundary, the Swift modules, and the docs.
 # The simulator job is CI-only and lives in .github/workflows/ci.yml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,8 +10,8 @@ if [[ ${1:-} == --fast ]]; then
 fi
 
 cargo fmt --check
-cargo clippy --locked -p c41-ffi -p c41-parity --all-targets -- -D warnings
-cargo test --locked -p c41-ffi -p c41-parity
+cargo clippy --locked -p C41-ffi -p C41-parity --all-targets -- -D warnings
+cargo test --locked -p C41-ffi -p C41-parity
 
 if command -v swift-format >/dev/null 2>&1; then
     swift-format lint --strict --recursive Sources Tests UITests

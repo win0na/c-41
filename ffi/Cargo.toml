@@ -1,5 +1,5 @@
 [package]
-name = "c41-ffi"
+name = "C41-ffi"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

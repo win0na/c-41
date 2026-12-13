@@ -52,7 +52,7 @@ Vale reads `.vale.ini`. Its house rules are in `styles/House/`:
 
 The word list is `styles/config/vocabularies/House/reject.txt`, and every entry
 fails. `accept.txt` fixes the spelling of project names and terms, so
-`Lightcraft` fails, `LightCraft` passes, and `c41` and `C41Engine` are accepted.
+`Lightcraft` fails, `LightCraft` passes, and `C-41` and `C41Engine` are accepted.
 Add a term to one file or the other, then rerun.
 
 Run the gate alone:
@@ -99,9 +99,10 @@ vale --minAlertLevel=error README.md docs/*.md
 
 ## Project terms
 
-- `c41` is this repository and the app name, lowercase. `LightCraft` is the
-  upstream engine. Name it in legal notices, the `NOTICE` file, and repository
-  docs, and keep it out of the app name, icon, and store copy.
+- `C-41` is the app name in prose. `c-41` is the repository and the working
+  directory. `C41` is the prefix in code. `LightCraft` is the upstream engine.
+  Name it in legal notices, the `NOTICE` file, and repository docs, and keep it
+  out of the app name, icon, and store copy.
 - "The engine" is the Rust core. "The app" is the SwiftUI client.
 - `simbox`, `xtool`, and `xcodegen` are lowercase in prose and code font when
   they name a command. `GitHub Actions` keeps its capitalization.

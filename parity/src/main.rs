@@ -1,7 +1,7 @@
-//! The c41 parity harness.
+//! The C-41 parity harness.
 //!
 //! The reference is the vendored LightCraft engine, called directly or through
-//! its headless CLI. The subject is `c41-ffi` or an image c41 exported. Each
+//! its headless CLI. The subject is `C41-ffi` or an image C-41 exported. Each
 //! check runs without a scanner, a device, or a GPU.
 //!
 //! `film` checks the table path against the exact path on synthetic negatives.
@@ -13,7 +13,7 @@ use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use c41_ffi::{Encoding, Params, ScanSettings};
+use C41_ffi::{Encoding, Params, ScanSettings};
 use lightcraft_film::Converter;
 
 /// The most a table sample may differ from the exact path. The film crate's own
@@ -68,9 +68,9 @@ fn main() -> ExitCode {
 }
 
 fn usage() {
-    println!("usage: c41-parity [film|cli|export|dust] [options]");
+    println!("usage: C41-parity [film|cli|export|dust] [options]");
     println!("  film                 tables against the exact path (the default)");
-    println!("  export --cli PATH    exports the fixture from c41 and compares the CLI render");
+    println!("  export --cli PATH    exports the fixture from C-41 and compares the CLI render");
     println!(
         "  cli --cli PATH [--input PHOTO] [--settings FILE] [--size N] [--actual PNG] [--tolerance N]"
     );
@@ -116,7 +116,7 @@ fn dust() -> bool {
             }
         }
     }
-    let spots = c41_ffi::detect_dust(frame.clone(), width, height, 0.08);
+    let spots = C41_ffi::detect_dust(frame.clone(), width, height, 0.08);
     let mut ok = spots.len() == specks.len();
     for (sx, sy) in specks {
         let found = spots
@@ -128,8 +128,8 @@ fn dust() -> bool {
             if found { "found" } else { "missing" }
         );
     }
-    let healed = c41_ffi::heal_dust(frame, width, height, spots.clone());
-    let repaired = c41_ffi::detect_dust(healed, width, height, 0.08).is_empty();
+    let healed = C41_ffi::heal_dust(frame, width, height, spots.clone());
+    let repaired = C41_ffi::detect_dust(healed, width, height, 0.08).is_empty();
     ok &= repaired;
     println!(
         "  healed: {}",
@@ -139,7 +139,7 @@ fn dust() -> bool {
     for pixel in flat.chunks_mut(4) {
         pixel[3] = 255;
     }
-    let clear = c41_ffi::detect_dust(flat, 32, 32, 0.08).is_empty();
+    let clear = C41_ffi::detect_dust(flat, 32, 32, 0.08).is_empty();
     ok &= clear;
     println!(
         "  flat: {}",
@@ -247,7 +247,7 @@ fn film() -> bool {
     println!("parity: film");
 
     for fixture in fixtures() {
-        let measurement = match c41_ffi::measure_scan(
+        let measurement = match C41_ffi::measure_scan(
             &fixture.pixels,
             fixture.width,
             fixture.height,
@@ -260,7 +260,7 @@ fn film() -> bool {
                 continue;
             }
         };
-        let analysis = match c41_ffi::analysis(&measurement, fixture.base) {
+        let analysis = match C41_ffi::analysis(&measurement, fixture.base) {
             Ok(a) => a,
             Err(e) => {
                 println!("  {}: analysis failed: {e}", fixture.name);
@@ -276,14 +276,14 @@ fn film() -> bool {
             .iter()
             .map(|p| reference_converter.convert(*p))
             .collect();
-        let exact = c41_ffi::convert_scan_exact(
+        let exact = C41_ffi::convert_scan_exact(
             &fixture.pixels,
             &analysis,
             &fixture.params,
             fixture.encoding,
             None,
         );
-        let fast = c41_ffi::convert_scan(
+        let fast = C41_ffi::convert_scan(
             &fixture.pixels,
             &analysis,
             &fixture.params,
@@ -505,7 +505,7 @@ fn run_cli(
     Ok(())
 }
 
-/// The reference export: c41 writes a 16-bit TIFF, the CLI renders the same
+/// The reference export: C-41 writes a 16-bit TIFF, the CLI renders the same
 /// file, and the two are compared in sRGB 8-bit.
 fn export(args: &[String]) -> Result<bool, String> {
     let args = parse_cli(args)?;
@@ -515,52 +515,52 @@ fn export(args: &[String]) -> Result<bool, String> {
 
     let (width, height, pixels) = fixture_pixels();
     let measurement =
-        c41_ffi::measure_scan(&pixels, width, height, &c41_ffi::ScanSettings::default())?;
-    let analysis = c41_ffi::analysis(&measurement, None)?;
+        C41_ffi::measure_scan(&pixels, width, height, &C41_ffi::ScanSettings::default())?;
+    let analysis = C41_ffi::analysis(&measurement, None)?;
     let mut ok = true;
 
-    let mono = c41_ffi::Params {
+    let mono = C41_ffi::Params {
         monochrome: true,
-        ..c41_ffi::Params::default()
+        ..C41_ffi::Params::default()
     };
     for (name, profile, params, exposure) in [
         (
             "srgb",
-            c41_ffi::Profile::Srgb,
-            c41_ffi::Params::default(),
+            C41_ffi::Profile::Srgb,
+            C41_ffi::Params::default(),
             0.0,
         ),
         (
             "adobe-rgb",
-            c41_ffi::Profile::AdobeRgb,
-            c41_ffi::Params::default(),
+            C41_ffi::Profile::AdobeRgb,
+            C41_ffi::Params::default(),
             0.0,
         ),
         (
             "prophoto",
-            c41_ffi::Profile::ProPhoto,
-            c41_ffi::Params::default(),
+            C41_ffi::Profile::ProPhoto,
+            C41_ffi::Params::default(),
             0.0,
         ),
-        ("monochrome", c41_ffi::Profile::Srgb, mono, 0.0),
+        ("monochrome", C41_ffi::Profile::Srgb, mono, 0.0),
         (
             "linear",
-            c41_ffi::Profile::Srgb,
-            c41_ffi::Params::default(),
+            C41_ffi::Profile::Srgb,
+            C41_ffi::Params::default(),
             0.0,
         ),
     ] {
-        let tiff = c41_ffi::export_tiff(
+        let tiff = C41_ffi::export_tiff(
             &pixels,
             width,
             height,
             &analysis,
             &params,
-            c41_ffi::ExportOptions {
+            C41_ffi::ExportOptions {
                 encoding: if name == "linear" {
-                    c41_ffi::Encoding::Linear
+                    C41_ffi::Encoding::Linear
                 } else {
-                    c41_ffi::Encoding::Srgb
+                    C41_ffi::Encoding::Srgb
                 },
                 profile,
                 neutral: None,
@@ -569,7 +569,7 @@ fn export(args: &[String]) -> Result<bool, String> {
                 saturation: 0.0,
             },
         )?;
-        let exported = dir.join(format!("c41-{name}.tiff"));
+        let exported = dir.join(format!("C41-{name}.tiff"));
         std::fs::write(&exported, &tiff).map_err(|e| format!("{}: {e}", exported.display()))?;
 
         let rendered = dir.join(format!("cli-from-{name}.png"));
@@ -577,34 +577,34 @@ fn export(args: &[String]) -> Result<bool, String> {
         ok &= compare_export(name, &tiff, &rendered, args.tolerance)?;
     }
 
-    // Non-identity develop: c41 applies -1 EV itself; the CLI applies the same
-    // setting to c41's unexposed export. Comparing those two compares the
+    // Non-identity develop: C-41 applies -1 EV itself; the CLI applies the same
+    // setting to C-41's unexposed export. Comparing those two compares the
     // develop stages, not one implementation against itself.
-    let options = |exposure, contrast, saturation| c41_ffi::ExportOptions {
-        encoding: c41_ffi::Encoding::Srgb,
-        profile: c41_ffi::Profile::Srgb,
+    let options = |exposure, contrast, saturation| C41_ffi::ExportOptions {
+        encoding: C41_ffi::Encoding::Srgb,
+        profile: C41_ffi::Profile::Srgb,
         neutral: None,
         exposure,
         contrast,
         saturation,
     };
-    let base = c41_ffi::export_tiff(
+    let base = C41_ffi::export_tiff(
         &pixels,
         width,
         height,
         &analysis,
-        &c41_ffi::Params::default(),
+        &C41_ffi::Params::default(),
         options(0.0, 0.0, 0.0),
     )?;
-    let exposed = c41_ffi::export_tiff(
+    let exposed = C41_ffi::export_tiff(
         &pixels,
         width,
         height,
         &analysis,
-        &c41_ffi::Params::default(),
+        &C41_ffi::Params::default(),
         options(-1.0, 0.0, 0.0),
     )?;
-    let base_path = dir.join("c41-develop.tiff");
+    let base_path = dir.join("C41-develop.tiff");
     std::fs::write(&base_path, &base).map_err(|e| format!("{}: {e}", base_path.display()))?;
     let settings = dir.join("exposure.json");
     std::fs::write(&settings, r#"{"light":{"exposure":-1.0}}"#)
@@ -613,12 +613,12 @@ fn export(args: &[String]) -> Result<bool, String> {
     run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
     ok &= compare_export("exposure", &exposed, &rendered, args.tolerance)?;
 
-    let contrasted = c41_ffi::export_tiff(
+    let contrasted = C41_ffi::export_tiff(
         &pixels,
         width,
         height,
         &analysis,
-        &c41_ffi::Params::default(),
+        &C41_ffi::Params::default(),
         options(0.0, 40.0, 0.0),
     )?;
     let settings = dir.join("contrast.json");
@@ -628,12 +628,12 @@ fn export(args: &[String]) -> Result<bool, String> {
     run_cli(&args.cli, &base_path, &rendered, args.size, Some(&settings))?;
     ok &= compare_export("contrast", &contrasted, &rendered, args.tolerance)?;
 
-    let saturated = c41_ffi::export_tiff(
+    let saturated = C41_ffi::export_tiff(
         &pixels,
         width,
         height,
         &analysis,
-        &c41_ffi::Params::default(),
+        &C41_ffi::Params::default(),
         options(0.0, 0.0, 40.0),
     )?;
     let settings = dir.join("saturation.json");
@@ -646,13 +646,13 @@ fn export(args: &[String]) -> Result<bool, String> {
     let app_input = dir.join("app-input.png");
     write_fixture(&app_input)?;
     let scan = std::fs::read(&app_input).map_err(|e| format!("{}: {e}", app_input.display()))?;
-    let tiff = c41_ffi::develop_tiff(
+    let tiff = C41_ffi::develop_tiff(
         scan,
         0.0,
         0.0,
         0.0,
         false,
-        c41_ffi::ProfileChoice::Srgb,
+        C41_ffi::ProfileChoice::Srgb,
         true,
         0.0,
         0.0,
@@ -678,25 +678,25 @@ fn export(args: &[String]) -> Result<bool, String> {
     .map_err(|error| error.to_string())?;
     let app_path = dir.join("app-output.tiff");
     std::fs::write(&app_path, &tiff).map_err(|e| format!("{}: {e}", app_path.display()))?;
-    let decoded = c41_ffi::decode_rgb(
+    let decoded = C41_ffi::decode_rgb(
         &std::fs::read(&app_input).map_err(|e| format!("{}: {e}", app_input.display()))?,
     )?;
-    let measurement = c41_ffi::measure_scan(
+    let measurement = C41_ffi::measure_scan(
         &decoded.pixels,
         decoded.width,
         decoded.height,
-        &c41_ffi::ScanSettings::default(),
+        &C41_ffi::ScanSettings::default(),
     )?;
-    let analysis = c41_ffi::analysis(&measurement, None)?;
-    let reference = c41_ffi::export_tiff(
+    let analysis = C41_ffi::analysis(&measurement, None)?;
+    let reference = C41_ffi::export_tiff(
         &decoded.pixels,
         decoded.width,
         decoded.height,
         &analysis,
-        &c41_ffi::Params::default(),
-        c41_ffi::ExportOptions {
-            encoding: c41_ffi::Encoding::Linear,
-            profile: c41_ffi::Profile::Srgb,
+        &C41_ffi::Params::default(),
+        C41_ffi::ExportOptions {
+            encoding: C41_ffi::Encoding::Linear,
+            profile: C41_ffi::Profile::Srgb,
             neutral: None,
             exposure: 0.0,
             contrast: 0.0,
@@ -711,13 +711,13 @@ fn export(args: &[String]) -> Result<bool, String> {
 }
 
 fn compare_export(name: &str, tiff: &[u8], rendered: &Path, tolerance: u8) -> Result<bool, String> {
-    let reference = c41_ffi::decode_rgb(tiff)?;
-    let candidate = c41_ffi::decode_rgb(
+    let reference = C41_ffi::decode_rgb(tiff)?;
+    let candidate = C41_ffi::decode_rgb(
         &std::fs::read(rendered).map_err(|e| format!("{}: {e}", rendered.display()))?,
     )?;
     if (reference.width, reference.height) != (candidate.width, candidate.height) {
         return Err(format!(
-            "the CLI wrote {}x{} for {name}; c41 exported {}x{}",
+            "the CLI wrote {}x{} for {name}; C-41 exported {}x{}",
             candidate.width, candidate.height, reference.width, reference.height
         ));
     }
@@ -833,7 +833,7 @@ mod tests {
 
     #[test]
     fn the_fixture_is_byte_stable() {
-        let dir = std::env::temp_dir().join("c41-parity-fixture");
+        let dir = std::env::temp_dir().join("C41-parity-fixture");
         std::fs::create_dir_all(&dir).unwrap();
         let a = dir.join("a.png");
         let b = dir.join("b.png");

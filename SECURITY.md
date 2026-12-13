@@ -5,7 +5,7 @@
 Use GitHub's private advisory flow. Open the repository's Security tab and
 choose "Report a vulnerability":
 
-https://github.com/win0na/c41/security/advisories/new
+https://github.com/win0na/c-41/security/advisories/new
 
 Do not open a public issue for a vulnerability.
 

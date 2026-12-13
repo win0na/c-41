@@ -1,6 +1,6 @@
 # Contributing
 
-c41 is an open-source native film-scan editor for iPhone and iPad. Read
+C-41 is an open-source native film-scan editor for iPhone and iPad. Read
 [docs/architecture.md](docs/architecture.md) before you change the engine
 boundary. It explains where Swift ends and Rust begins.
 
@@ -56,7 +56,7 @@ artifacts to the pull request. A passing build is not enough.
 | `Sources/C41Engine` | UniFFI boundary |
 | `Tests/C41EngineTests` | Engine unit tests |
 | `UITests` | UI tests |
-| `ffi/` | Rust `c41-ffi` crate |
+| `ffi/` | Rust `C41-ffi` crate |
 | `parity/` | Film parity harness |
 | `engine/` | LightCraft submodule |
 | `scripts/` | Local checks |
@@ -65,7 +65,7 @@ artifacts to the pull request. A passing build is not enough.
 
 ## Licensing
 
-c41 is MIT OR Apache-2.0. LightCraft is MIT OR Apache-2.0. Keep its attribution
+C-41 is MIT OR Apache-2.0. LightCraft is MIT OR Apache-2.0. Keep its attribution
 and `NOTICE` intact. Do not add GPL, AGPL, or non-commercial dependencies.
 
 ## Commits

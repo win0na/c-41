@@ -1,6 +1,6 @@
 # Code of conduct
 
-c41 adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+C-41 adopts the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 The full text, including the enforcement guidelines, is at that link.
 
 ## Our standards

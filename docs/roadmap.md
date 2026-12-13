@@ -1,6 +1,6 @@
 # Roadmap
 
-c41 builds the film-scan editor that the December 2026 selection brief could not
+C-41 builds the film-scan editor that the December 2026 selection brief could not
 find. This page keeps that brief in full, then orders the work against it. Each
 stage leaves the app usable and ends at a gate.
 
@@ -25,8 +25,8 @@ border sample and a neutral picker. Colour and B&W share the inversion; B&W adds
 a channel mixer. The tone, colour, detail, local, and geometry controls follow
 the requirement IDs below.
 
-c41 adds inversion to the brief. The brief assumed the lab delivered positives,
-so it left negative conversion out of scope. c41 inverts the scan itself.
+C-41 adds inversion to the brief. The brief assumed the lab delivered positives,
+so it left negative conversion out of scope. C-41 inverts the scan itself.
 
 Gate: a developed frame matches the CLI reference within tolerance, the export
 writes a 16-bit TIFF with an embedded profile, and CI shows the editor at iPad
@@ -70,7 +70,7 @@ Gate: a device screenshot, a frame-time trace, and a full accessibility pass.
 
 Source: the iPadOS film-scan workflow requirements and selection brief, v1.1,
 4 December 2026. The status, date, scope, and out-of-scope line are kept as
-written. The brief selected a third-party app; c41 implements the requirements
+written. The brief selected a third-party app; C-41 implements the requirements
 instead.
 
 **Status:** v1.1. Interview and 24-agent research complete.
@@ -82,7 +82,7 @@ Classic user editing 30 MP+ lab-inverted film scans. Affinity for iPad is
 excluded by decision.
 
 **Out of scope:** desktop-only apps with no iPad app, video, tethered capture,
-in-house printing, and negative inversion (the lab delivers positives). c41
+in-house printing, and negative inversion (the lab delivers positives). C-41
 reverses the last item, because it inverts the scan itself.
 
 ### Confirmed context
@@ -105,7 +105,7 @@ reverses the last item, because it inverts the scan itself.
 
 ### Hard gates
 
-Any app failing one is disqualified or relegated to a companion role. c41 must
+Any app failing one is disqualified or relegated to a companion role. C-41 must
 pass all seven.
 
 1. Native iPad app, current on iPadOS 26/27.
@@ -254,7 +254,7 @@ Priority key: **M** must, **S** should, **N** nice.
   batch, conversion, printing, or backup. Batch behaviour, stability, and backup
   must work on-device.
 - Negative inversion was out of scope for the selection. Lab-inverted TIFFs
-  removed the hardest film workflow from the choice. c41 brings inversion back
+  removed the hardest film workflow from the choice. C-41 brings inversion back
   in.
 - The library is lightweight but real. Albums, ratings, and stacks are
   must-haves. Smart albums are useful. Keywords and virtual copies are not used.
@@ -345,7 +345,7 @@ tie-breaker.
   acceptable, and no budget ceiling.
 - 4 Dec 2026: Eight candidates advanced to three-agent research. Luminar, Evoto,
   and minor editors screened out.
-- 12 Dec 2026: c41 started as a native app over the LightCraft engine, so the
+- 12 Dec 2026: C-41 started as a native app over the LightCraft engine, so the
   requirements no longer depend on a third-party selection.
 - 12 Dec 2026: The repository became public. GitHub Actions owns the simulator,
   the UI tests, and the screenshots. The local simulator and WHPX paths were
@@ -403,7 +403,7 @@ Scores are 1–5 against this brief.
 
 ### Recommendation
 
-These recommendations were the input to building c41. c41 now implements the
+These recommendations were the input to building C-41. C-41 now implements the
 requirements instead of combining two apps.
 
 #### Choice 1: Nitro Photo and Pixelmator Pro (recommended)
@@ -466,7 +466,7 @@ The stack feature did not exist in any candidate. The most polished apps had no
 library. The apps with libraries had compromised interfaces. The realistic
 choice was which compromise to accept, not which app does everything. If stacks
 are non-negotiable, the iPad-only constraint is the thing that must bend.
-c41 removes that compromise by owning the catalog and the editor.
+C-41 removes that compromise by owning the catalog and the editor.
 
 #### Next step in the brief
 

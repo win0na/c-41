@@ -1,4 +1,4 @@
-#if canImport(SwiftUI) && canImport(c41_ffiFFI)
+#if canImport(SwiftUI) && canImport(C41_ffiFFI)
 import C41Engine
 import C41Library
 import CoreGraphics

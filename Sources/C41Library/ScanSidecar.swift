@@ -4,7 +4,7 @@ import Foundation
 import FoundationXML
 #endif
 
-/// The film fields c41 keeps beside a scan.
+/// The film fields C-41 keeps beside a scan.
 public struct ScanMetadata: Codable, Equatable, Sendable {
     public var filmStock: String
     public var iso: Int?
@@ -48,16 +48,16 @@ public enum ScanSidecar {
     }
 
     private static func packet(_ metadata: ScanMetadata) -> String {
-        var attributes = "c41:filmStock=\"\(escape(metadata.filmStock))\""
+        var attributes = "C41:filmStock=\"\(escape(metadata.filmStock))\""
         if let iso = metadata.iso {
-            attributes += " c41:iso=\"\(iso)\""
+            attributes += " C41:iso=\"\(iso)\""
         }
-        attributes += " c41:camera=\"\(escape(metadata.camera))\""
-        attributes += " c41:notes=\"\(escape(metadata.notes))\""
+        attributes += " C41:camera=\"\(escape(metadata.camera))\""
+        attributes += " C41:notes=\"\(escape(metadata.notes))\""
         return """
             <x:xmpmeta xmlns:x="adobe:ns:meta/">
              <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
-              <rdf:Description xmlns:c41="https://c41.dev/ns/1.0/"
+              <rdf:Description xmlns:C41="https://c-41.dev/ns/1.0/"
                \(attributes)/>
              </rdf:RDF>
             </x:xmpmeta>
@@ -85,7 +85,7 @@ public enum ScanSidecar {
             guard elementName == "rdf:Description" || elementName == "Description"
             else { return }
             func value(_ key: String) -> String? {
-                attributes["c41:\(key)"] ?? attributes[key]
+                attributes["C41:\(key)"] ?? attributes[key]
             }
             var found = ScanMetadata()
             if let filmStock = value("filmStock") { found.filmStock = filmStock }

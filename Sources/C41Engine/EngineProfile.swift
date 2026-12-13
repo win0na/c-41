@@ -1,4 +1,4 @@
-#if canImport(c41_ffiFFI)
+#if canImport(C41_ffiFFI)
 import Foundation
 
 /// The ICC profile a file or a print job carries.

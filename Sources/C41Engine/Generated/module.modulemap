@@ -1,5 +1,5 @@
-module c41_ffiFFI {
-    header "c41_ffiFFI.h"
+module C41_ffiFFI {
+    header "C41_ffiFFI.h"
     export *
     use "Darwin"
     use "_Builtin_stdbool"

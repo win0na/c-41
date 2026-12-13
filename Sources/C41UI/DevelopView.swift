@@ -436,7 +436,7 @@ public struct DevelopView: View {
             }.value
             guard let data else { return }
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("c41-export.tiff")
+                .appendingPathComponent("C-41-export.tiff")
             try? data.write(to: url)
             exported = true
         }

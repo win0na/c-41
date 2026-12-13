@@ -250,11 +250,11 @@ public struct PrintView: View {
                 outputIntent: intent
             )
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("c41-contact-sheet.pdf")
+                .appendingPathComponent("C-41-contact-sheet.pdf")
             do {
                 try data.write(to: url)
                 pdf = url
-                message = "Wrote \(captions.count) frames to c41-contact-sheet.pdf."
+                message = "Wrote \(captions.count) frames to C-41-contact-sheet.pdf."
             } catch {
                 pdf = nil
                 message = "The PDF could not be written."

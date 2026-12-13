@@ -1,6 +1,6 @@
-name: c41
+name: C41
 options:
-  bundleIdPrefix: dev.c41
+  bundleIdPrefix: dev.C41
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -9,7 +9,7 @@ settings:
   base:
     SWIFT_INCLUDE_PATHS: $(SRCROOT)/Sources/C41Engine/Generated
     LIBRARY_SEARCH_PATHS: $(SRCROOT)/RustLib
-    OTHER_LDFLAGS: -lc41_ffi
+    OTHER_LDFLAGS: -lC41_ffi
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
@@ -26,7 +26,7 @@ targets:
       - Sources/C41Engine
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.engine
+        PRODUCT_BUNDLE_IDENTIFIER: dev.C41.engine
         GENERATE_INFOPLIST_FILE: YES
   C41Library:
     type: framework
@@ -37,7 +37,7 @@ targets:
       - package: GRDB
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.library
+        PRODUCT_BUNDLE_IDENTIFIER: dev.C41.library
         GENERATE_INFOPLIST_FILE: YES
   C41UI:
     type: framework
@@ -49,7 +49,7 @@ targets:
       - target: C41Library
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.ui
+        PRODUCT_BUNDLE_IDENTIFIER: dev.C41.ui
         GENERATE_INFOPLIST_FILE: YES
   C41App:
     type: application
@@ -62,9 +62,9 @@ targets:
       - target: C41Library
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.app
+        PRODUCT_BUNDLE_IDENTIFIER: dev.C41.app
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: c41
+        INFOPLIST_KEY_CFBundleDisplayName: C-41
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
@@ -79,7 +79,7 @@ targets:
       - target: C41Engine
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.engine.tests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.C41.engine.tests
         GENERATE_INFOPLIST_FILE: YES
   C41UITests:
     type: bundle.ui-testing
@@ -90,11 +90,11 @@ targets:
       - target: C41App
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.c41.ui.tests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.C41.ui.tests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: C41App
 schemes:
-  c41:
+  C41:
     build:
       targets:
         C41App: all

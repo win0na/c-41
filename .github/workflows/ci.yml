@@ -114,9 +114,9 @@ jobs:
         if: needs.changes.outputs.simulator == 'true'
         run: |
           rustup target add aarch64-apple-ios-sim
-          cargo build --locked --release -p c41-ffi --target aarch64-apple-ios-sim
+          cargo build --locked --release -p C41-ffi --target aarch64-apple-ios-sim
           mkdir -p RustLib
-          cp target/aarch64-apple-ios-sim/release/libc41_ffi.a RustLib/
+          cp target/aarch64-apple-ios-sim/release/libC41_ffi.a RustLib/
       - name: Install XcodeGen 2.49.1
         if: needs.changes.outputs.simulator == 'true'
         run: |
@@ -135,7 +135,7 @@ jobs:
         run: |
           set -o pipefail
           /usr/bin/time -p xcodebuild build-for-testing \
-            -scheme c41 \
+            -scheme C41 \
             -destination 'generic/platform=iOS Simulator' \
             -parallel-testing-enabled NO \
             ENABLE_MODULE_VERIFIER=NO \

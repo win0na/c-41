@@ -3,6 +3,26 @@
 version = 4
 
 [[package]]
+name = "C41-ffi"
+version = "0.1.0"
+dependencies = [
+ "craft-develop",
+ "lightcraft-codecs",
+ "lightcraft-color",
+ "lightcraft-film",
+ "uniffi",
+]
+
+[[package]]
+name = "C41-parity"
+version = "0.1.0"
+dependencies = [
+ "C41-ffi",
+ "lightcraft-film",
+ "png",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -201,26 +221,6 @@ name = "bytes"
 version = "1.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
-
-[[package]]
-name = "c41-ffi"
-version = "0.1.0"
-dependencies = [
- "craft-develop",
- "lightcraft-codecs",
- "lightcraft-color",
- "lightcraft-film",
- "uniffi",
-]
-
-[[package]]
-name = "c41-parity"
-version = "0.1.0"
-dependencies = [
- "c41-ffi",
- "lightcraft-film",
- "png",
-]
 
 [[package]]
 name = "camino"

@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "c41",
+    name: "C41",
     platforms: [
         .iOS("26.0"),
         .macOS("14.0"),

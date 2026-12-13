@@ -1,4 +1,4 @@
-#if canImport(c41_ffiFFI)
+#if canImport(C41_ffiFFI)
 import CoreGraphics
 import Foundation
 

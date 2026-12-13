@@ -1,8 +1,8 @@
-# c41
+# C-41
 
-[![CI](https://github.com/win0na/c41/actions/workflows/ci.yml/badge.svg)](https://github.com/win0na/c41/actions/workflows/ci.yml)
+[![CI](https://github.com/win0na/c-41/actions/workflows/ci.yml/badge.svg)](https://github.com/win0na/c-41/actions/workflows/ci.yml)
 
-c41 is an open-source native film-scan editor for iPhone and iPad. SwiftUI owns
+C-41 is an open-source native film-scan editor for iPhone and iPad. SwiftUI owns
 the interface, Metal draws the preview, and the Rust LightCraft engine owns
 decode, develop, and export through a UniFFI boundary. The film lab covers
 colour-negative and B&W inversion, dust and scratch removal, grain, scanner ICC,
@@ -12,7 +12,7 @@ soft proof, and contact sheets.
 
 The project is an early scaffold. The SwiftUI shell has three tabs today:
 Library, Print, and Settings. Library and Print show empty states. The Rust
-`c41-ffi` boundary and the film parity harness pass. The simulator build and UI
+`C41-ffi` boundary and the film parity harness pass. The simulator build and UI
 tests run on GitHub Actions.
 
 ## Local checks
@@ -29,7 +29,7 @@ engine tests, the film parity harness, and the docs gate.
 
 ## Requirements
 
-c41 targets iOS and iPadOS 26 or newer. The device floor is M1 iPad and A17 Pro
+C-41 targets iOS and iPadOS 26 or newer. The device floor is M1 iPad and A17 Pro
 iPhone. CI pins Xcode 27.2 exactly on a GitHub-hosted macOS runner. The
 simulator build and screenshots come from GitHub Actions. The local simulator
 is not supported.
