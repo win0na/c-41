@@ -34,10 +34,15 @@ public enum DemoLibrary {
                 if !FileManager.default.fileExists(atPath: url.path) {
                     try SampleScan.data.write(to: url)
                 }
+                #if canImport(Darwin)
+                let bookmark = try url.bookmarkData()
+                #else
+                let bookmark = Data(url.path.utf8)
+                #endif
                 try catalog.add(
                     ScanRecord(
                         name: name,
-                        bookmark: try url.bookmarkData(),
+                        bookmark: bookmark,
                         filmStock: "Portra 400",
                         iso: 400,
                         camera: "Mamiya 7",
