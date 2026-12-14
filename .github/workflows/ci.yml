@@ -185,15 +185,16 @@ jobs:
           UDID=$(xcrun simctl list -j devices available | python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
-          best = None
           for runtime, entries in devices.items():
               for entry in entries:
-                  if entry["name"].startswith("iPhone") and entry["isAvailable"]:
-                      if best is None or runtime > best[0]:
-                          best = (runtime, entry["udid"])
-          if best is None:
-              raise SystemExit("no iPhone device")
-          print(best[1])
+                  if entry["name"] == "iPhone 18 Pro Max" and entry["isAvailable"]:
+                      print(entry["udid"])
+                      raise SystemExit
+          names = sorted(
+              {entry["name"] for entries in devices.values() for entry in entries
+               if entry["name"].startswith("iPhone") and entry["isAvailable"]}
+          )
+          raise SystemExit(f"no iPhone 18 Pro Max device; have {names}")
           ')
           echo "IPHONE_UDID=$UDID" >> "$GITHUB_ENV"
           /usr/bin/time -p xcrun simctl bootstatus "$UDID" -b \
