@@ -57,6 +57,8 @@ targets:
     sources:
       - Sources/C41App
       - Resources/Assets.xcassets
+      - path: NOTICE
+        buildPhase: resources
     dependencies:
       - target: C41UI
       - target: C41Engine

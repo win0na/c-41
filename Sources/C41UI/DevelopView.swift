@@ -61,7 +61,7 @@ public struct DevelopView: View {
     private let showsDone: Bool
     @State private var film: ScanMetadata
     @State private var saved = false
-    @State private var settings = DevelopSettings()
+    @State private var settings: DevelopSettings
     @State private var frame = 0
     @State private var tool: DevelopTool = .tone
     @State private var image: CGImage?
@@ -87,6 +87,7 @@ public struct DevelopView: View {
         self.showsDone = showsDone
         self.onSave = onSave
         _film = State(initialValue: metadata)
+        _settings = State(initialValue: DevelopDefaults.settings())
     }
 
     public var body: some View {
