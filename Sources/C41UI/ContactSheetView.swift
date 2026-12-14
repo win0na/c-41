@@ -3,6 +3,9 @@ import C41Engine
 import C41Library
 import Foundation
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 struct ContactSheetView: View {
     @State private var catalog: Catalog?
@@ -14,12 +17,17 @@ struct ContactSheetView: View {
     @State private var pdf: URL?
     @State private var isExporting = false
     @State private var message: String?
+    @State private var failed = false
+    @State private var error: String?
+    @State private var images: [String: UIImage] = [:]
 
     init() {}
 
     var body: some View {
         Group {
-            if rolls.isEmpty {
+            if let error {
+                unavailable(error)
+            } else if rolls.isEmpty {
                 empty
             } else {
                 settings
@@ -41,10 +49,12 @@ struct ContactSheetView: View {
                     ShareLink(item: pdf) {
                         Label("Share PDF", systemImage: "doc.richtext")
                     }
+                    Button("Print", systemImage: "printer") { printPDF() }
                 }
             }
         }
         .task { load() }
+        .task(id: stack?.id) { await loadThumbnails() }
     }
 
     private var empty: some View {
@@ -52,6 +62,16 @@ struct ContactSheetView: View {
             Label("No Rolls", systemImage: "rectangle.grid.3x2")
         } description: {
             Text("Import a roll in Library to build a contact sheet.")
+        }
+    }
+
+    private func unavailable(_ text: String) -> some View {
+        ContentUnavailableView {
+            Label("Cannot Open the Catalog", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(text)
+        } actions: {
+            Button("Try Again") { load() }
         }
     }
 
@@ -66,19 +86,18 @@ struct ContactSheetView: View {
                         value: $marginMM,
                         in: 5...30
                     )
-                    Picker("Output profile", selection: $profile) {
-                        ForEach(EngineProfile.allCases) { choice in
-                            Text(choice.title).tag(choice)
+                    LabeledContent("Output profile") {
+                        Picker("Output profile", selection: $profile) {
+                            ForEach(EngineProfile.allCases) { choice in
+                                Text(choice.title).tag(choice)
+                            }
                         }
+                        .labelsHidden()
                     }
                 }
                 sheet
                 summary
-                if let message {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                status
             }
             .padding(20)
         }
@@ -108,45 +127,91 @@ struct ContactSheetView: View {
         .pickerStyle(.segmented)
     }
 
+    /// The sheet as the PDF lays it out: paper millimetres, the PDF's gutter and
+    /// caption band, and only the frames that exist.
     private var sheet: some View {
-        let grid = sheetLayout
-        let aspect = paper.millimeters.width / paper.millimeters.height
-        return RoundedRectangle(cornerRadius: 4)
-            .fill(.white)
-            .aspectRatio(aspect, contentMode: .fit)
-            .overlay {
-                GeometryReader { geometry in
-                    let gap: CGFloat = 3
-                    let columns = CGFloat(grid.columns)
-                    let rows = CGFloat(grid.rows)
-                    let width = (geometry.size.width - gap * (columns + 1)) / columns
-                    let height = (geometry.size.height - gap * (rows + 1)) / rows
-                    ForEach(0..<grid.columns * grid.rows, id: \.self) { index in
-                        let column = index % grid.columns
-                        let row = index / grid.columns
-                        RoundedRectangle(cornerRadius: 1)
-                            .fill(Color(white: 0.22))
-                            .overlay {
-                                if index < frameCount {
-                                    Text(String(format: "%02d", index + 1))
-                                        .font(.system(size: 7))
-                                        .foregroundStyle(.white.opacity(0.7))
-                                }
-                            }
-                            .frame(width: max(width, 1), height: max(height, 1))
-                            .position(
-                                x: gap + width / 2 + CGFloat(column) * (width + gap),
-                                y: gap + height / 2 + CGFloat(row) * (height + gap)
-                            )
-                    }
+        GeometryReader { geometry in
+            let aspect = paper.millimeters.width / paper.millimeters.height
+            let width = min(geometry.size.width, 700, 560 * aspect)
+            proof(width: width)
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: .infinity,
+                    alignment: .center
+                )
+        }
+        .frame(height: 560)
+    }
+
+    private func proof(width: CGFloat) -> some View {
+        let layout = sheetLayout
+        let scale = width / paper.millimeters.width
+        let margin = marginMM * scale
+        let gutter = 4 * scale
+        let frameWidth = layout.frame.widthMM * scale
+        let frameHeight = layout.frame.heightMM * scale
+        let caption = 8 * scale
+        let picture = max(frameHeight - caption, 1)
+        let height = paper.millimeters.height * scale
+        let scans = stack?.scans ?? []
+        return ZStack(alignment: .topLeading) {
+            Rectangle().fill(.white)
+            ForEach(0..<(layout.columns * layout.rows), id: \.self) { index in
+                if index < frameCount {
+                    frameCell(
+                        index: index,
+                        scan: index < scans.count ? scans[index] : nil,
+                        width: frameWidth,
+                        picture: picture,
+                        caption: caption
+                    )
+                    .offset(
+                        x: margin
+                            + CGFloat(index % layout.columns) * (frameWidth + gutter),
+                        y: margin
+                            + CGFloat(index / layout.columns) * (frameHeight + gutter)
+                    )
                 }
-                .padding(10)
-                .environment(\.colorScheme, .light)
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                "Contact sheet preview, \(grid.columns) by \(grid.rows) frames"
-            )
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .overlay {
+            RoundedRectangle(cornerRadius: 3)
+                .strokeBorder(Color.black.opacity(0.12))
+        }
+        .shadow(color: .black.opacity(0.16), radius: 10, y: 3)
+        .environment(\.colorScheme, .light)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "Contact sheet preview, \(layout.columns) by \(layout.rows) frames"
+        )
+    }
+
+    private func frameCell(
+        index: Int,
+        scan: ScanRecord?,
+        width: CGFloat,
+        picture: CGFloat,
+        caption: CGFloat
+    ) -> some View {
+        VStack(spacing: 0) {
+            ZStack {
+                if let scan, let image = images[scan.id] {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Color(white: 0.93)
+                }
+            }
+            .frame(width: width, height: picture)
+            .clipped()
+            Text(String(format: "%02d", index + 1))
+                .font(.system(size: max(7, width * 0.1)))
+                .foregroundStyle(.black.opacity(0.72))
+                .frame(width: width, height: caption)
+        }
     }
 
     private var summary: some View {
@@ -159,6 +224,27 @@ struct ContactSheetView: View {
             Text("\(paper.title) · \(Int(marginMM)) mm margin · \(profile.title)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if isExporting {
+            let label = frameCount == 1 ? "1 frame" : "\(frameCount) frames"
+            ProgressView("Rendering \(label)…")
+        } else if let message {
+            HStack(alignment: .firstTextBaseline) {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(failed ? Theme.accent : .secondary)
+                Spacer()
+                if let pdf {
+                    ShareLink(item: pdf) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                    .font(.footnote)
+                }
+            }
         }
     }
 
@@ -195,17 +281,30 @@ struct ContactSheetView: View {
         return "Roll \(index + 1)"
     }
 
+    private func loadThumbnails() async {
+        guard let scans = stack?.scans else { return }
+        for scan in scans where images[scan.id] == nil {
+            if let image = await ThumbnailStore.shared.image(
+                for: scan,
+                pixelSize: 480
+            ) {
+                images[scan.id] = image
+            }
+        }
+    }
+
     private func load() {
         do {
             let opened = try catalog ?? makeCatalog()
             catalog = opened
             rolls = try opened.stacks()
+            error = nil
             let missing = !rolls.contains { $0.id == selectedRoll }
             if missing {
                 selectedRoll = rolls.first?.id
             }
         } catch {
-            message = "The catalog could not be opened."
+            self.error = "The library could not be opened. \(error.localizedDescription)"
         }
     }
 
@@ -234,7 +333,8 @@ struct ContactSheetView: View {
         let marginMM = self.marginMM
         let profile = self.profile
         isExporting = true
-        message = "Rendering \(scans.count) \(frames)…"
+        failed = false
+        message = nil
         Task { @MainActor in
             let thumbnails = await Task.detached(priority: .userInitiated) {
                 scans.map { PrintThumbnail.make(from: $0) }
@@ -256,13 +356,32 @@ struct ContactSheetView: View {
             do {
                 try data.write(to: url)
                 pdf = url
-                message = "Wrote \(captions.count) \(frames) to C-41-contact-sheet.pdf."
+                message = "Exported \(captions.count) \(frames)."
             } catch {
                 pdf = nil
-                message = "The PDF could not be written."
+                failed = true
+                message = "The PDF could not be written. \(error.localizedDescription)"
             }
             isExporting = false
         }
     }
+
+    #if canImport(UIKit)
+    private func printPDF() {
+        guard let pdf else { return }
+        let info = UIPrintInfo(dictionary: nil)
+        info.outputType = .general
+        info.jobName = "C-41 contact sheet"
+        let controller = UIPrintInteractionController.shared
+        controller.printInfo = info
+        controller.printingItem = pdf
+        guard
+            let scene = UIApplication.shared.connectedScenes
+                .first(where: { $0 is UIWindowScene }) as? UIWindowScene,
+            let root = scene.keyWindow?.rootViewController
+        else { return }
+        controller.present(from: root.view.bounds, in: root.view, animated: true)
+    }
+    #endif
 }
 #endif

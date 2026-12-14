@@ -11,7 +11,7 @@ final class ShellUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.staticTexts["3 frames"].waitForExistence(timeout: 20),
+            app.staticTexts["Portra 400 · 3 frames"].waitForExistence(timeout: 20),
             "the demo roll did not load in Library"
         )
         capture(app, named: "01-library")
@@ -115,7 +115,7 @@ final class ShellUITests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(
-            app.staticTexts["3 frames"].waitForExistence(timeout: 20),
+            app.staticTexts["Portra 400 · 3 frames"].waitForExistence(timeout: 20),
             "the demo roll did not load in Library"
         )
         capture(app, named: "01-library-dark")
