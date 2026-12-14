@@ -168,7 +168,7 @@ jobs:
           /usr/bin/time -p xcodebuild test-without-building \
             -xctestrun "$XCTESTRUN" \
             -destination "id=$SIM_UDID" \
-            -only-testing:C41UITests \
+            -only-testing:C41UITests/ShellUITests/testTabs \
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             -parallel-testing-enabled NO \
             -collect-test-diagnostics never \
@@ -176,6 +176,34 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 420 \
             | tee -a xcodebuild.log
+      - name: Render the iPad in dark appearance
+        if: always() && needs.changes.outputs.simulator == 'true'
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$SIM_UDID" appearance dark
+          XCTESTRUN=$(find ~/Library/Developer/Xcode/DerivedData -name '*.xctestrun' -print -quit)
+          xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
+            -destination "id=$SIM_UDID" \
+            -only-testing:C41UITests/ShellUITests/testDarkSurfaces \
+            -resultBundlePath "$RUNNER_TEMP/TestResults-Dark.xcresult" \
+            -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
+            -enableCodeCoverage NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 420 \
+            | tee -a xcodebuild.log
+          xcrun simctl ui "$SIM_UDID" appearance light
+
+      - name: Export the dark screenshots
+        if: always() && needs.changes.outputs.simulator == 'true'
+        run: |
+          test -d "$RUNNER_TEMP/TestResults-Dark.xcresult" || exit 0
+          mkdir -p screenshots-dark
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/TestResults-Dark.xcresult" \
+            --output-path screenshots-dark || true
+
       - name: Stop the iPad
         if: always() && needs.changes.outputs.simulator == 'true'
         run: xcrun simctl shutdown all || true
@@ -209,7 +237,7 @@ jobs:
           /usr/bin/time -p xcodebuild test-without-building \
             -xctestrun "$XCTESTRUN" \
             -destination "id=$IPHONE_UDID" \
-            -only-testing:C41UITests \
+            -only-testing:C41UITests/ShellUITests/testTabs \
             -resultBundlePath "$RUNNER_TEMP/TestResults-iPhone.xcresult" \
             -parallel-testing-enabled NO \
             -collect-test-diagnostics never \
@@ -217,6 +245,34 @@ jobs:
             -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 420 \
             | tee -a xcodebuild.log
+
+      - name: Render the iPhone in dark appearance
+        if: always() && needs.changes.outputs.simulator == 'true' && env.IPHONE_UDID != ''
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$IPHONE_UDID" appearance dark
+          XCTESTRUN=$(find ~/Library/Developer/Xcode/DerivedData -name '*.xctestrun' -print -quit)
+          xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
+            -destination "id=$IPHONE_UDID" \
+            -only-testing:C41UITests/ShellUITests/testDarkSurfaces \
+            -resultBundlePath "$RUNNER_TEMP/TestResults-Dark-iPhone.xcresult" \
+            -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
+            -enableCodeCoverage NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 420 \
+            | tee -a xcodebuild.log
+          xcrun simctl ui "$IPHONE_UDID" appearance light
+
+      - name: Export the dark iPhone screenshots
+        if: always() && needs.changes.outputs.simulator == 'true'
+        run: |
+          test -d "$RUNNER_TEMP/TestResults-Dark-iPhone.xcresult" || exit 0
+          mkdir -p screenshots-dark-iphone
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/TestResults-Dark-iPhone.xcresult" \
+            --output-path screenshots-dark-iphone || true
 
       - name: Stop the iPhone
         if: always() && needs.changes.outputs.simulator == 'true'
@@ -246,6 +302,8 @@ jobs:
           path: |
             screenshots
             screenshots-iphone
+            screenshots-dark
+            screenshots-dark-iphone
             xcodebuild.log
             boot.log
             boot-iphone.log
@@ -258,6 +316,8 @@ jobs:
           path: |
             /Users/runner/work/_temp/TestResults.xcresult
             /Users/runner/work/_temp/TestResults-iPhone.xcresult
+            /Users/runner/work/_temp/TestResults-Dark.xcresult
+            /Users/runner/work/_temp/TestResults-Dark-iPhone.xcresult
           compression-level: 1
           retention-days: 7
 

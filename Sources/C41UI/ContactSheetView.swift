@@ -4,7 +4,7 @@ import C41Library
 import Foundation
 import SwiftUI
 
-public struct PrintView: View {
+struct ContactSheetView: View {
     @State private var catalog: Catalog?
     @State private var rolls: [ScanStack] = []
     @State private var selectedRoll: String?
@@ -15,33 +15,31 @@ public struct PrintView: View {
     @State private var isExporting = false
     @State private var message: String?
 
-    public init() {}
+    init() {}
 
-    public var body: some View {
-        NavigationStack {
-            Group {
-                if rolls.isEmpty {
-                    empty
-                } else {
-                    settings
+    var body: some View {
+        Group {
+            if rolls.isEmpty {
+                empty
+            } else {
+                settings
+            }
+        }
+        .navigationTitle("Contact sheet")
+        .toolbar {
+            if stack != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Export PDF", systemImage: "arrow.down.document") {
+                        export()
+                    }
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
+                    .disabled(isExporting)
                 }
             }
-            .navigationTitle("Print")
-            .toolbar {
-                if stack != nil {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Export PDF", systemImage: "arrow.down.document") {
-                            export()
-                        }
-                        .keyboardShortcut("p", modifiers: .command)
-                        .disabled(isExporting)
-                    }
-                }
-                ToolbarItem(placement: .secondaryAction) {
-                    if let pdf {
-                        ShareLink(item: pdf) {
-                            Label("Share PDF", systemImage: "doc.richtext")
-                        }
+            ToolbarItem(placement: .secondaryAction) {
+                if let pdf {
+                    ShareLink(item: pdf) {
+                        Label("Share PDF", systemImage: "doc.richtext")
                     }
                 }
             }
@@ -51,9 +49,9 @@ public struct PrintView: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("No Contact Sheets", systemImage: "rectangle.grid.3x2")
+            Label("No Rolls", systemImage: "rectangle.grid.3x2")
         } description: {
-            Text("Import a roll in Library to fill these frames.")
+            Text("Import a roll in Library to build a contact sheet.")
         }
     }
 

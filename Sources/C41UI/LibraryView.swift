@@ -31,6 +31,16 @@ public struct LibraryView: View {
                     }
                 } else {
                     List {
+                        Section {
+                            NavigationLink {
+                                ContactSheetView()
+                            } label: {
+                                Label(
+                                    "Contact sheets",
+                                    systemImage: "rectangle.grid.3x2"
+                                )
+                            }
+                        }
                         ForEach(stacks) { stack in
                             Section {
                                 ForEach(stack.scans) { item in

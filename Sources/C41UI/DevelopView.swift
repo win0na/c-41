@@ -69,6 +69,7 @@ public struct DevelopView: View {
     @State private var dust: [EngineDustSpot] = []
     @State private var dustThreshold = 0.08
     @State private var exported: String?
+    @State private var showsSheet = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var undoStack: [DevelopSettings] = []
     @State private var redoStack: [DevelopSettings] = []
@@ -92,13 +93,10 @@ public struct DevelopView: View {
         NavigationStack {
             layout
                 .background(Theme.canvas)
-                .environment(\.colorScheme, .dark)
-                .tint(Theme.accent)
                 .navigationTitle("Develop")
                 .navigationBarTitleDisplayMode(
                     sizeClass == .compact ? .inline : .large
                 )
-                .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar {
                     if showsDone {
                         ToolbarItem(placement: .cancellationAction) {
@@ -116,6 +114,10 @@ public struct DevelopView: View {
                         }
                         .keyboardShortcut("z", modifiers: [.command, .shift])
                         .disabled(redoStack.isEmpty)
+                        Button("Contact sheet", systemImage: "rectangle.grid.3x2") {
+                            showsSheet = true
+                        }
+                        .keyboardShortcut("p", modifiers: .command)
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Menu("Export", systemImage: "square.and.arrow.up") {
@@ -123,6 +125,16 @@ public struct DevelopView: View {
                             Button("sRGB JPEG") { export(as: .jpeg) }
                         }
                         .keyboardShortcut("e", modifiers: .command)
+                    }
+                }
+                .sheet(isPresented: $showsSheet) {
+                    NavigationStack {
+                        ContactSheetView()
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Done") { showsSheet = false }
+                                }
+                            }
                     }
                 }
                 .task(id: settings) {
@@ -172,7 +184,7 @@ public struct DevelopView: View {
                 Divider()
                 filmstrip
                     .frame(height: 72)
-                    .background(Color.black.opacity(0.25))
+                    .background(Theme.strip)
                 Divider()
                 inspector
                     .frame(height: 300)
@@ -185,7 +197,7 @@ public struct DevelopView: View {
                     Divider()
                     filmstrip
                         .frame(height: 92)
-                        .background(Color.black.opacity(0.25))
+                        .background(Theme.strip)
                 }
                 Divider()
                 inspector
@@ -423,7 +435,7 @@ public struct DevelopView: View {
                     .padding(.bottom, 12)
             }
         }
-        .background(Color(white: 0.11))
+        .background(Theme.panel)
     }
 
     private func detectDust() {

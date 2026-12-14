@@ -6,20 +6,17 @@ public struct RootView: View {
 
     public var body: some View {
         TabView {
-            Tab("Library", systemImage: "square.grid.2x2") {
+            Tab("Library", systemImage: "film.stack") {
                 LibraryView()
             }
             Tab("Develop", systemImage: "camera.filters") {
                 DevelopView()
             }
-            Tab("Print", systemImage: "printer") {
-                PrintView()
-            }
             Tab("Settings", systemImage: "gearshape") {
                 SettingsView()
             }
         }
-        .tint(Theme.accentText)
+        .tint(Theme.accent)
     }
 }
 
