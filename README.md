@@ -10,12 +10,15 @@ soft proof, and contact sheets.
 
 ## Status
 
-C-41 is in release preparation. The app opens to four tabs: Library, Develop,
-Print, and Settings. Develop carries the film lab and writes a 16-bit TIFF or
-an sRGB JPEG. Print lays out a contact sheet and writes a PDF with the output
-profile. Library imports by reference and keeps the film fields in an XMP
-sidecar. `C41-ffi` and the parity harness pass, and GitHub Actions runs the
-simulator build and the UI tests.
+C-41 is in release preparation. The app opens to three tabs: Library, Develop,
+and Settings. Develop carries the film lab and writes a 16-bit TIFF or an sRGB
+JPEG. A contact sheet opens from a Library row or from Develop's menu, and
+writes a PDF with the output profile. Library imports by reference, shows a
+thumbnail per scan, and keeps the film fields in an XMP sidecar. Every surface
+follows the system appearance. The app icon is the iOS placeholder until a real
+mark exists. `C41-ffi` and the parity harness pass, and GitHub Actions runs the
+simulator build and the UI tests on an iPad Pro 13-inch and an iPhone 18 Pro
+Max.
 
 ## Local checks
 

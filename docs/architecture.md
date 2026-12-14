@@ -88,11 +88,10 @@ settings or a selected group, and a look applies across a roll.
 
 ## Interface
 
-The root is a tab bar with Library, Print, and Settings. Develop is a
-full-screen cover from an image, not a tab. The library grid is a
-`UICollectionView` with compositional layout, diffable data, and prefetching.
-The editor is a canvas, a floating bottom tool strip, a collapsible bottom
-filmstrip, and a trailing inspector.
+The root is a tab bar with Library, Develop, and Settings. A contact sheet
+opens from a row in Library and from the Develop menu. The library is a list on
+iPhone and an adaptive grid on iPad. The editor is a canvas, a floating top tool
+strip, a bottom filmstrip, and a trailing inspector, stacked on compact width.
 
 Liquid Glass covers the chrome. The canvas surround stays opaque and neutral,
 because glass over a scan changes local contrast. The input order is pointer
@@ -118,9 +117,11 @@ ships Xcode 27.2, which the workflow selects exactly. XcodeGen 2.49.1 reads
 pinned revision, so a fresh clone runs `git submodule update --init`.
 
 The simulator job builds `C41App`, `C41UI`, and `C41Engine`, then runs
-`C41EngineTests` and `C41UITests` on an iPad Pro 13-inch (M5). XCUITest captures
-the Library, Print, and Settings empty states and attaches a screenshot to each.
-The workflow exports the attachments and uploads them with the result bundle.
+`C41EngineTests` and `C41UITests` on an iPad Pro 13-inch (M5) and an iPhone 18
+Pro Max. A Debug-only launch argument seeds one demo roll, so XCUITest captures
+the populated Library, the contact sheet, the Colour, Detail, and Crop
+inspectors, and Settings, in light and dark appearance on both devices. The
+workflow exports the attachments and uploads them with the result bundle.
 Simulator builds are ad-hoc signed; CI holds no signing certificate and no
 secret.
 
