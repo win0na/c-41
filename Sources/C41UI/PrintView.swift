@@ -28,12 +28,14 @@ public struct PrintView: View {
             }
             .navigationTitle("Print")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Export PDF", systemImage: "square.and.arrow.up") {
-                        export()
+                if stack != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Export PDF", systemImage: "arrow.down.document") {
+                            export()
+                        }
+                        .keyboardShortcut("p", modifiers: .command)
+                        .disabled(isExporting)
                     }
-                    .keyboardShortcut("p", modifiers: .command)
-                    .disabled(stack == nil || isExporting)
                 }
                 ToolbarItem(placement: .secondaryAction) {
                     if let pdf {
@@ -224,6 +226,7 @@ public struct PrintView: View {
     private func export() {
         guard let stack, !isExporting else { return }
         let scans = stack.scans
+        let frames = scans.count == 1 ? "frame" : "frames"
         let captions = scans.enumerated().map { index, scan in
             let name = String(scan.name.prefix(12))
             return String(format: "%02d", index + 1) + " " + name
@@ -233,7 +236,7 @@ public struct PrintView: View {
         let marginMM = self.marginMM
         let profile = self.profile
         isExporting = true
-        message = "Rendering \(scans.count) frames…"
+        message = "Rendering \(scans.count) \(frames)…"
         Task { @MainActor in
             let thumbnails = await Task.detached(priority: .userInitiated) {
                 scans.map { PrintThumbnail.make(from: $0) }
@@ -255,7 +258,7 @@ public struct PrintView: View {
             do {
                 try data.write(to: url)
                 pdf = url
-                message = "Wrote \(captions.count) frames to C-41-contact-sheet.pdf."
+                message = "Wrote \(captions.count) \(frames) to C-41-contact-sheet.pdf."
             } catch {
                 pdf = nil
                 message = "The PDF could not be written."

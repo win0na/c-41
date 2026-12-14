@@ -19,7 +19,7 @@ public struct RootView: View {
                 SettingsView()
             }
         }
-        .tint(Theme.accent)
+        .tint(Theme.accentText)
     }
 }
 

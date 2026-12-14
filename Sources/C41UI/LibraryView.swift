@@ -26,6 +26,8 @@ public struct LibraryView: View {
                         Text("Your rolls appear here.")
                     } actions: {
                         Button("Import Scans") { isImporting = true }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
                     }
                 } else {
                     List {
@@ -56,11 +58,12 @@ public struct LibraryView: View {
             .navigationTitle("Library")
             .searchable(
                 text: $query,
-                prompt: "Name, stock, camera, notes"
+                prompt: "Name, stock, ISO, camera"
             )
             .onChange(of: query) { _, _ in load() }
             .toolbar {
                 Button("Import", systemImage: "plus") { isImporting = true }
+                    .accessibilityLabel("Import scans")
                     .keyboardShortcut("i", modifiers: .command)
             }
             .fileImporter(

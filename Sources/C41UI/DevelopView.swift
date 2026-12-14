@@ -92,8 +92,13 @@ public struct DevelopView: View {
         NavigationStack {
             layout
                 .background(Theme.canvas)
+                .environment(\.colorScheme, .dark)
+                .tint(Theme.accent)
                 .navigationTitle("Develop")
-                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(
+                    sizeClass == .compact ? .inline : .large
+                )
+                .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar {
                     if showsDone {
                         ToolbarItem(placement: .cancellationAction) {
@@ -167,9 +172,10 @@ public struct DevelopView: View {
                 Divider()
                 filmstrip
                     .frame(height: 72)
+                    .background(Color.black.opacity(0.25))
                 Divider()
                 inspector
-                    .frame(height: 250)
+                    .frame(height: 300)
             }
         } else {
             HStack(spacing: 0) {
@@ -179,6 +185,7 @@ public struct DevelopView: View {
                     Divider()
                     filmstrip
                         .frame(height: 92)
+                        .background(Color.black.opacity(0.25))
                 }
                 Divider()
                 inspector
@@ -203,10 +210,16 @@ public struct DevelopView: View {
             .overlay(alignment: .bottomLeading) {
                 Text(caption)
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(6)
+                    .background(.black.opacity(0.5), in: .rect(cornerRadius: 4))
                     .padding(10)
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+            .padding(.top, sizeClass == .compact ? 60 : 24)
         }
         .overlay(alignment: .top) {
             toolStrip.padding(.top, 14)
@@ -221,7 +234,7 @@ public struct DevelopView: View {
                 } label: {
                     Label(item.rawValue, systemImage: item.systemImage)
                         .labelStyle(.iconOnly)
-                        .frame(width: 36, height: 30)
+                        .frame(width: 44, height: 44)
                         .background(
                             tool == item ? Theme.accent.opacity(0.25) : .clear,
                             in: RoundedRectangle(cornerRadius: 6)
@@ -267,7 +280,6 @@ public struct DevelopView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
         }
-        .background(Color.black.opacity(0.25))
     }
 
     private var inspector: some View {
@@ -279,32 +291,37 @@ public struct DevelopView: View {
                 case .tone:
                     Text("Tone")
                         .font(.headline)
-                    slider("Exposure", value: $settings.exposure, range: -5...5)
-                    slider("Contrast", value: $settings.contrast, range: -100...100)
-                    slider("Curve", value: $settings.curve, range: -100...100)
-                    slider("Vignette", value: $settings.vignette, range: 0...100)
+                        .accessibilityAddTraits(.isHeader)
+                    slider("Exposure", $settings.exposure, -5...5, unit: " EV")
+                    percentSlider("Contrast", $settings.contrast, -100...100)
+                    percentSlider("Curve", $settings.curve, -100...100)
+                    percentSlider("Vignette", $settings.vignette, 0...100)
                 case .colour:
                     Text("Colour")
                         .font(.headline)
-                    slider("Saturation", value: $settings.saturation, range: -100...100)
-                    slider("Shadow tone", value: $settings.shadowTint, range: -100...100)
-                    slider("Highlight tone", value: $settings.highlightTint, range: -100...100)
+                        .accessibilityAddTraits(.isHeader)
+                    percentSlider("Saturation", $settings.saturation, -100...100)
+                    percentSlider("Shadow tone", $settings.shadowTint, -100...100)
+                    percentSlider("Highlight tone", $settings.highlightTint, -100...100)
                     Toggle("Monochrome", isOn: $settings.monochrome)
                     if settings.monochrome {
-                        slider("Red mix", value: $settings.mixRed, range: 0...100)
-                        slider("Green mix", value: $settings.mixGreen, range: 0...100)
+                        percentSlider("Red mix", $settings.mixRed, 0...100)
+                        percentSlider("Green mix", $settings.mixGreen, 0...100)
                     }
-                    Picker("Soft proof", selection: $settings.proof) {
-                        // The label is the menu title; the identifier is for tests.
-                        Text("Off").tag(EngineProof.none)
-                        Text("sRGB").tag(EngineProof.srgb)
-                        Text("Adobe RGB").tag(EngineProof.adobeRgb)
-                        Text("ProPhoto").tag(EngineProof.proPhoto)
+                    LabeledContent("Soft proof") {
+                        Picker("Soft proof", selection: $settings.proof) {
+                            Text("Off").tag(EngineProof.none)
+                            Text("sRGB").tag(EngineProof.srgb)
+                            Text("Adobe RGB").tag(EngineProof.adobeRgb)
+                            Text("ProPhoto").tag(EngineProof.proPhoto)
+                        }
+                        .labelsHidden()
+                        .accessibilityIdentifier("softProof")
                     }
-                    .accessibilityIdentifier("softProof")
                 case .detail:
                     Text("Film")
                         .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     TextField("Stock", text: $film.filmStock)
                     TextField("ISO", value: $film.iso, format: .number)
                     TextField("Camera", text: $film.camera)
@@ -321,21 +338,25 @@ public struct DevelopView: View {
                         }
                     }
                     Divider()
-                    slider("Sharpen", value: $settings.sharpen, range: 0...100)
-                    slider("Mask", value: $settings.sharpenMask, range: 0...100)
-                    slider("Grain", value: $settings.grain, range: 0...100)
-                    slider("Halation", value: $settings.halation, range: 0...100)
-                    slider("Noise", value: $settings.noise, range: 0...100)
-                    slider("Output sharpen", value: $settings.outputSharpen, range: 0...100)
-                    Picker("Long edge", selection: $settings.longEdge) {
-                        Text("Original").tag(0)
-                        Text("2048").tag(2048)
-                        Text("3072").tag(3072)
-                        Text("4096").tag(4096)
+                    percentSlider("Sharpen", $settings.sharpen, 0...100)
+                    percentSlider("Sharpen mask", $settings.sharpenMask, 0...100)
+                    percentSlider("Grain", $settings.grain, 0...100)
+                    percentSlider("Halation", $settings.halation, 0...100)
+                    percentSlider("Noise", $settings.noise, 0...100)
+                    percentSlider("Output sharpen", $settings.outputSharpen, 0...100)
+                    LabeledContent("Long edge") {
+                        Picker("Long edge", selection: $settings.longEdge) {
+                            Text("Original").tag(0)
+                            Text("2048 px").tag(2048)
+                            Text("3072 px").tag(3072)
+                            Text("4096 px").tag(4096)
+                        }
+                        .labelsHidden()
+                        .accessibilityIdentifier("longEdge")
                     }
-                    .accessibilityIdentifier("longEdge")
                     Text("Dust")
                         .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     HStack {
                         Text("Threshold")
                         Spacer()
@@ -375,18 +396,22 @@ public struct DevelopView: View {
                 case .crop:
                     Text("Crop")
                         .font(.headline)
-                    slider("Left", value: $settings.cropLeft, range: 0...40)
-                    slider("Top", value: $settings.cropTop, range: 0...40)
-                    slider("Right", value: $settings.cropRight, range: 0...40)
-                    slider("Bottom", value: $settings.cropBottom, range: 0...40)
-                    Picker("Rotate", selection: $settings.rotation) {
-                        Text("0°").tag(0)
-                        Text("90°").tag(1)
-                        Text("180°").tag(2)
-                        Text("270°").tag(3)
+                        .accessibilityAddTraits(.isHeader)
+                    percentSlider("Left", $settings.cropLeft, 0...40)
+                    percentSlider("Top", $settings.cropTop, 0...40)
+                    percentSlider("Right", $settings.cropRight, 0...40)
+                    percentSlider("Bottom", $settings.cropBottom, 0...40)
+                    LabeledContent("Rotate") {
+                        Picker("Rotate", selection: $settings.rotation) {
+                            Text("0°").tag(0)
+                            Text("90°").tag(1)
+                            Text("180°").tag(2)
+                            Text("270°").tag(3)
+                        }
+                        .labelsHidden()
+                        .accessibilityIdentifier("rotation")
                     }
-                    .accessibilityIdentifier("rotation")
-                    slider("Straighten", value: $settings.straighten, range: -45...45)
+                    slider("Straighten", $settings.straighten, -45...45, unit: "°")
                     Toggle("Flip", isOn: $settings.flip)
                 }
             }
@@ -467,18 +492,31 @@ public struct DevelopView: View {
         }
     }
 
+    private func percentSlider(
+        _ title: String,
+        _ value: Binding<Double>,
+        _ range: ClosedRange<Double>
+    ) -> some View {
+        slider(title, value, range, unit: "%")
+    }
+
     private func slider(
         _ title: String,
-        value: Binding<Double>,
-        range: ClosedRange<Double>
+        _ value: Binding<Double>,
+        _ range: ClosedRange<Double>,
+        unit: String
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let readout =
+            value.wrappedValue.formatted(.number.precision(.fractionLength(1)))
+            + unit
+        return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
                 Spacer()
-                Text(value.wrappedValue, format: .number.precision(.fractionLength(1)))
+                Text(readout)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             .font(.subheadline)
             Slider(
@@ -494,6 +532,7 @@ public struct DevelopView: View {
                 }
             )
             .accessibilityLabel(title)
+            .accessibilityValue(readout)
         }
     }
 }
