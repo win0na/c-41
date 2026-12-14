@@ -68,7 +68,7 @@ public struct LibraryView: View {
             .navigationTitle("Library")
             .searchable(
                 text: $query,
-                prompt: "Name, stock, ISO, camera"
+                prompt: "Search scans"
             )
             .onChange(of: query) { _, _ in load() }
             .toolbar {
