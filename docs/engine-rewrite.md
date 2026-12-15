@@ -24,6 +24,7 @@ starts after this plan is approved.
 | Cutover gate | A new suite gates cutover. The old LightCraft parity harness stops being a gate. Cutover requires the new requirement, PV6 reference, banding, corruption, performance, and app integration suites. |
 | Backend | The engine defines a portable compute backend trait and a Rust CPU reference backend. The iOS app implements the Metal backend and any Metal presentation or acceleration. No Metal, Objective-C, or Apple framework code sits in the engine crate. |
 | Clean room | A strong wall separates the reference and specification role from the implementation role. A written Adobe permission and counsel-approved rules cover reference work. Implementation roles never read Adobe binaries, installations, profiles, model weights, or extracted assets. |
+| REA workflow | All reverse-engineering and clean-room implementation work runs through REA 7.1.0: the `rea` CLI, its MCP server, and the bundled `reverse-engineer-anything` skill. The anix configuration installs and checks the pinned packages. `anix rea status --json` must pass before a reference or implementation session starts. No lane uses analysis tools outside the REA workflow. |
 | Reference target | Camera Raw 15.4 establishes the original PV6 behavior. The current Camera Raw 19.x line is the shipping compatibility target. Pin exact builds, operating system, GPU, color settings, and license environment in every reference manifest. |
 | Plan status | This file is committed as the approval artifact. No engine code, FFI change, Swift change, dependency, or submodule change starts before approval. |
 
@@ -224,13 +225,38 @@ strong role wall because the product needs a clean-room implementation record.
   reference stores.
 - The build and repository never receive Adobe binaries, extracted profiles,
   model weights, or copied code. The product ships no Adobe assets.
-- Every reference artifact records operator, permission reference, app build,
-  operating system, GPU, color settings, input hash, settings hash, export
-  matrix row, and output hash. Restricted reference renders stay in an access
-  controlled store and are not committed to the public repository unless counsel
-  approves them.
+- Every reference artifact records operator, permission reference, REA version,
+  tool versions, workflow session evidence, app build, operating system, GPU,
+  color settings, input hash, settings hash, export matrix row, and output
+  hash. Restricted reference renders stay in an access controlled store and are
+  not committed to the public repository unless counsel approves them.
 - Amendments to the permission scope or counsel rules update this section and
   the reference manifest before a new kind of analysis runs.
+
+### REA workflow
+
+Every reverse-engineering task and every clean-room implementation task runs
+through REA. Reference work uses the `rea` 7.1.0 CLI, the `rea` MCP server in
+OpenCode, and the bundled `reverse-engineer-anything` skill files under
+`~/.config/opencode/skills/reverse-engineer-anything`. The anix configuration
+installs and pins the supporting packages: Kuna 1.1000, JADX headless MCP
+0.8.0, the native binary toolchain, optional Ghidra and JDK 25, and the
+user-provided IDA Free install with the pinned `ida-free-mcp` plugin.
+
+Run `anix rea status --json` before a session and record its report in the
+session manifest. On a host that needs IDA Free, run
+`anix rea setup --ida-installer PATH --accept-ida-license`. If a required tool
+is missing or reports an action needed, that lane stays blocked. Do not replace
+it with an unmanaged tool. If the workflow needs a capability that REA does not
+expose, add the package or integration to anix and update the pinned REA setup
+first.
+
+Implementation roles run under the same REA workflow with a different input
+set. They receive written specifications, approved fixture hashes, and
+clean-room handoff manifests from the reference role. They never open ACR
+binaries, installations, extracted profiles, model weights, or restricted
+reference stores through REA or any other tool. A passing REA status report
+records tool readiness; it does not relax the role wall.
 
 Reference probes include synthetic 16-bit TIFF and matching DNG pairs with known
 values, synthetic ramps and gradients for banding, HDR and shadow probes, noise
@@ -250,13 +276,15 @@ reference manifests, and docs must land together.
 ### Phase 0: permission, roles, and reference harness
 
 Record the written permission, counsel rules, role wall, and artifact handling.
-Pin Camera Raw 15.4 and the current 19.x build and platform manifests. Build the
-probe generator, export-matrix driver, chart capture procedure, hash manifest,
-and restricted fixture store. Define written specification templates and the
-implementation handoff checklist.
+Run `anix rea status --json` and record the REA version, tool versions, and
+workflow configuration. Pin Camera Raw 15.4 and the current 19.x build and
+platform manifests. Build the probe generator, export-matrix driver, chart
+capture procedure, hash manifest, and restricted fixture store. Define written
+specification templates and the implementation handoff checklist.
 
-Gate: signed permission and counsel record, pinned build manifests, working
-probe manifests, and the first approved reference set.
+Gate: signed permission and counsel record, a passing REA status report with
+pinned tool versions, pinned build manifests, working probe manifests, and the
+first approved reference set.
 
 ### Phase 1: pure-Rust foundation and backend contract
 
