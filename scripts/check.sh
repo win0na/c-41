@@ -13,6 +13,8 @@ cargo fmt --check
 cargo clippy --locked -p c41-engine -p C41-ffi -p C41-parity --all-targets -- -D warnings
 cargo test --locked -p c41-engine -p C41-ffi -p C41-parity
 
+python3 -m unittest discover -s reference/harness/tests -t reference/harness
+
 if command -v swift-format >/dev/null 2>&1; then
     swift-format lint --strict --recursive Sources Tests UITests
 elif command -v xcrun >/dev/null 2>&1 && xcrun --find swift-format >/dev/null 2>&1; then

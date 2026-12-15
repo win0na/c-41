@@ -1,5 +1,7 @@
 .slim/deepwork/
 .serena/
+__pycache__/
+*.pyc
 .build/
 DerivedData/
 .simbox/

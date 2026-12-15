@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://c-41.dev/schemas/reference-gate-record-v1.json",
+  "title": "C-41 PV6 reference gate record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "permission_reference",
+    "counsel_rule_version",
+    "restricted_store",
+    "rea_status_report_sha256",
+    "role_wall",
+    "artifact_handling",
+    "build_manifests",
+    "approved_reference_set"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "status": { "type": "string", "enum": ["candidate", "approved"] },
+    "gate_id": { "type": "string", "minLength": 1 },
+    "created_utc": { "type": "string", "format": "date-time" },
+    "operator": { "type": "string", "minLength": 1 },
+    "permission_reference": { "type": "string", "minLength": 1 },
+    "counsel_rule_version": { "type": "string", "minLength": 1 },
+    "permission_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "signed", "permission_reference"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "signed": { "type": "boolean" },
+        "permission_reference": { "type": "string", "minLength": 1 }
+      }
+    },
+    "counsel_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "signed", "counsel_rule_version"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "signed": { "type": "boolean" },
+        "counsel_rule_version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "restricted_store": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "access_control"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "access_control": { "type": "string", "minLength": 1 }
+      }
+    },
+    "rea_status_report_sha256": { "$ref": "#/$defs/sha256" },
+    "role_wall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference_role", "implementation_role"],
+      "properties": {
+        "reference_role": { "type": "string", "minLength": 1 },
+        "implementation_role": { "type": "string", "minLength": 1 }
+      }
+    },
+    "artifact_handling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["restricted_artifacts", "public_repository"],
+      "properties": {
+        "restricted_artifacts": { "type": "string", "minLength": 1 },
+        "public_repository": { "type": "string", "minLength": 1 }
+      }
+    },
+    "build_manifests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "build_id": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "approved_reference_set": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reference_id", "sha256"],
+        "properties": {
+          "reference_id": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}
