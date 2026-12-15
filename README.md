@@ -5,7 +5,7 @@
 C-41 is an open-source native film-scan editor for iPhone and iPad. SwiftUI owns
 the interface, Metal draws the preview, and the Rust LightCraft engine owns
 decode, develop, and export through a UniFFI boundary. The film lab covers
-colour-negative and B&W inversion, dust and scratch removal, grain, scanner ICC,
+color-negative and B&W inversion, dust and scratch removal, grain, scanner ICC,
 soft proof, and contact sheets.
 
 ## Status

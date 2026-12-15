@@ -30,10 +30,10 @@ final class ShellUITests: XCTestCase {
         app.navigationBars.buttons["Library"].firstMatch.tap()
 
         app.buttons["Develop"].firstMatch.tap()
-        app.buttons["Colour"].firstMatch.tap()
+        app.buttons["Color"].firstMatch.tap()
         XCTAssertTrue(
             app.sliders["Saturation"].waitForExistence(timeout: 10),
-            "the colour inspector did not appear"
+            "the color inspector did not appear"
         )
         XCTAssertTrue(
             app.switches["Monochrome"].waitForExistence(timeout: 5),
@@ -67,7 +67,7 @@ final class ShellUITests: XCTestCase {
         )
         capture(app, named: "05-develop-crop")
 
-        app.buttons["Colour"].firstMatch.tap()
+        app.buttons["Color"].firstMatch.tap()
         app.buttons["Export"].firstMatch.tap()
         app.buttons["16-bit TIFF"].firstMatch.tap()
         XCTAssertTrue(
@@ -121,10 +121,10 @@ final class ShellUITests: XCTestCase {
         capture(app, named: "01-library-dark")
 
         app.buttons["Develop"].firstMatch.tap()
-        app.buttons["Colour"].firstMatch.tap()
+        app.buttons["Color"].firstMatch.tap()
         XCTAssertTrue(
             app.sliders["Saturation"].waitForExistence(timeout: 10),
-            "the colour inspector did not appear"
+            "the color inspector did not appear"
         )
         capture(app, named: "02-develop-dark")
     }

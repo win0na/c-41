@@ -21,8 +21,8 @@ Gate: a green simulator job with three screenshots.
 
 Open a scan full screen: a canvas, a floating tool strip, a bottom filmstrip,
 and a trailing inspector. Inversion runs before develop in linear space, with a
-border sample and a neutral picker. Colour and B&W share the inversion; B&W adds
-a channel mixer. The tone, colour, detail, local, and geometry controls follow
+border sample and a neutral picker. Color and B&W share the inversion; B&W adds
+a channel mixer. The tone, color, detail, local, and geometry controls follow
 the requirement IDs below.
 
 C-41 adds inversion to the brief. The brief assumed the lab delivered positives,
@@ -90,7 +90,7 @@ reverses the last item, because it inverts the scan itself.
 | Dimension | Confirmed answer |
 |---|---|
 | Device | iPad only. No Mac in the workflow. M4/M5 iPad Pro, 1–2 TB (16 GB RAM). Apple Pencil Pro and Magic Keyboard. |
-| Input | Lab-inverted 16-bit TIFFs, 30 MP minimum. Colour negative and black-and-white are balanced; slides occasional. |
+| Input | Lab-inverted 16-bit TIFFs, 30 MP minimum. Color negative and black-and-white are balanced; slides occasional. |
 | Negative conversion | Not required in the brief. The lab inverts. Residual cast correction and grading remain. |
 | Archive | 5,000–20,000 images searchable on the iPad. |
 | Current storage | A folder synced in iCloud Drive; no SSD or NAS today. |
@@ -132,19 +132,19 @@ Priority key: **M** must, **S** should, **N** nice.
 | T7 | Local tone via luminosity masks | S |
 | T8 | Auto tone | N |
 
-### Colour
+### Color
 
 | ID | Requirement | Priority |
 |---|---|---|
 | C1 | Temperature and tint | M |
 | C2 | Vibrance and saturation | M |
-| C3 | HSL and colour mixer, ideally 8 bands | M |
-| C4 | Point colour and targeted colour range | S |
-| C5 | Three-way colour grading | M |
+| C3 | HSL and color mixer, ideally 8 bands | M |
+| C4 | Point color and targeted color range | S |
+| C5 | Three-way color grading | M |
 | C6 | Split toning | N |
 | C7 | LUT and film emulation | N |
 | C8 | Soft proof with ICC | S |
-| C9 | 16-bit colour pipeline | M |
+| C9 | 16-bit color pipeline | M |
 | C10 | Camera and scan profiles | S |
 | C11 | Black-and-white conversion with channel control | M |
 
@@ -218,7 +218,7 @@ Priority key: **M** must, **S** should, **N** nice.
 | O2 | sRGB JPEG for web | M |
 | O3 | PSD | N |
 | O4 | Print-ready PDF | N |
-| O5 | Colour-managed lab handoff | M |
+| O5 | Color-managed lab handoff | M |
 | O6 | HDR export | N |
 
 ### Platform and interface
@@ -273,7 +273,7 @@ Priority key: **M** must, **S** should, **N** nice.
 - iCloud Drive is the incumbent. File-based apps that open and save in place
   have an advantage. Catalog apps must prove they handle iCloud and NAS backup
   gracefully.
-- B&W is balanced with colour. A channel mixer or equivalent black-and-white
+- B&W is balanced with color. A channel mixer or equivalent black-and-white
   conversion is a real requirement.
 - There is no budget ceiling. Price is scored for value, not used to exclude.
 
@@ -282,7 +282,7 @@ Priority key: **M** must, **S** should, **N** nice.
 | Criterion | Weight | What good looks like |
 |---|---|---|
 | Interface and Apple-native feel | **30%** | HIG adherence, clarity, typography, motion, haptics, gestures, keyboard, joy of use |
-| Workflow fit | **30%** | Covers the tone, colour, detail, local, and geometry requirements, especially AI masks, retouch and dust, and batch |
+| Workflow fit | **30%** | Covers the tone, color, detail, local, and geometry requirements, especially AI masks, retouch and dust, and batch |
 | Image quality and non-destructive depth | 10% | 16-bit, live adjustments, masking, soft proof |
 | Library and organisation | 10% | Albums, ratings, stacks, smart albums, search, iCloud |
 | Performance and reliability | 10% | 30 MP+ stability, speed, crash safety |
@@ -299,8 +299,8 @@ workflow fit. Hard-gate failures cap the total at 2.5 or disqualify.
 | App | Why it is in | Known strengths | Known gaps to test |
 |---|---|---|---|
 | Nitro Photo | File-based, iCloud-friendly, one-time | Keywords, smart albums, 4-up compare, Apple RAW, XMP | Stacks? AI masks? Batch? Polish? |
-| Darkroom | Best-regarded feel on iPad | Speed, Pencil, colour, lifetime option | No catalog or keywords; stacks? iCloud Drive? batch? |
-| Capture One Mobile + Pro | Closest pro replacement | Sessions and catalogs, colour engine, layers | Pro density, subscription, flat keywords, stacks? iCloud? |
+| Darkroom | Best-regarded feel on iPad | Speed, Pencil, color, lifetime option | No catalog or keywords; stacks? iCloud Drive? batch? |
+| Capture One Mobile + Pro | Closest pro replacement | Sessions and catalogs, color engine, layers | Pro density, subscription, flat keywords, stacks? iCloud? |
 | Lightroom (cloud) | The benchmark | AI masks, retouch, sync, polish | Catalog ownership, smart collections and stacks on iPad, subscription |
 | Photomator | Strong develop and AI masks | 750+ RAW, subject and sky masks, batch | No library; feature-frozen post-Apple |
 | RAW Power | Cheap, honest file-based editor | Curves, folder trees, ratings, one-time | No AI masks, limited retouch, no stacks? |
@@ -438,7 +438,7 @@ Choose this only if albums, ratings, smart albums, and NAS search outrank
 interface feel.
 
 - Mylio supplies the library the other apps lack: albums, nested albums, stars,
-  flags, colour labels, QuickCollections (saved smart filters), Dynamic Search,
+  flags, color labels, QuickCollections (saved smart filters), Dynamic Search,
   XMP, and NAS or Vault backup.
 - Nitro supplies the editing Mylio lacks: AI masks, dust and retouch, batch, and
   16-bit ProPhoto export.
@@ -453,7 +453,7 @@ interface feel.
 
 #### Runner-up: Capture One All-in-One
 
-If one pro app and 16-bit colour matter more than interface, Capture One is the
+If one pro app and 16-bit color matter more than interface, Capture One is the
 strongest single-app engine. It has sessions and catalogs on SSD, 16-bit Adobe
 RGB TIFF, AI subject and background masks, heal and clone, and 550+ cameras. It
 fails on interface (2/5), flags, stacks, keyboard shortcuts, and iCloud or NAS.

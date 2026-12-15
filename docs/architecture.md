@@ -119,7 +119,7 @@ pinned revision, so a fresh clone runs `git submodule update --init`.
 The simulator job builds `C41App`, `C41UI`, and `C41Engine`, then runs
 `C41EngineTests` and `C41UITests` on an iPad Pro 13-inch (M5) and an iPhone 18
 Pro Max. A Debug-only launch argument seeds one demo roll, so XCUITest captures
-the populated Library, the contact sheet, the Colour, Detail, and Crop
+the populated Library, the contact sheet, the Color, Detail, and Crop
 inspectors, and Settings, in light and dark appearance on both devices. The
 workflow exports the attachments and uploads them with the result bundle.
 Simulator builds are ad-hoc signed; CI holds no signing certificate and no

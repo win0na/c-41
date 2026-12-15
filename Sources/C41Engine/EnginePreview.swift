@@ -142,7 +142,7 @@ public enum EngineDevelop {
         }
     }
 
-    /// Replace reviewed spots with the colour around them.
+    /// Replace reviewed spots with the color around them.
     public static func heal(
         _ preview: EnginePreview,
         spots: [EngineDustSpot]

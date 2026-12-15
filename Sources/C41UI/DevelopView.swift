@@ -7,7 +7,7 @@ import SwiftUI
 enum DevelopTool: String, CaseIterable, Identifiable {
     case invert = "Invert"
     case tone = "Tone"
-    case colour = "Colour"
+    case color = "Color"
     case detail = "Detail"
     case crop = "Crop"
 
@@ -17,7 +17,7 @@ enum DevelopTool: String, CaseIterable, Identifiable {
         switch self {
         case .invert: "circle.lefthalf.filled"
         case .tone: "slider.horizontal.3"
-        case .colour: "paintpalette"
+        case .color: "paintpalette"
         case .detail: "wand.and.rays"
         case .crop: "crop"
         }
@@ -309,13 +309,13 @@ public struct DevelopView: View {
                     percentSlider("Contrast", $settings.contrast, -100...100)
                     percentSlider("Curve", $settings.curve, -100...100)
                     percentSlider("Vignette", $settings.vignette, 0...100)
-                case .colour:
-                    Text("Colour")
+                case .color:
+                    Text("Color")
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                     percentSlider("Saturation", $settings.saturation, -100...100)
-                    percentSlider("Shadow tone", $settings.shadowTint, -100...100)
-                    percentSlider("Highlight tone", $settings.highlightTint, -100...100)
+                    percentSlider("Shadows", $settings.shadowTint, -100...100)
+                    percentSlider("Highlights", $settings.highlightTint, -100...100)
                     Toggle("Monochrome", isOn: $settings.monochrome)
                     if settings.monochrome {
                         percentSlider("Red mix", $settings.mixRed, 0...100)
