@@ -66,7 +66,16 @@ fn crate_has_an_allowed_pure_rust_dependency_set() {
             dependencies.push(name);
         }
     }
-    assert_eq!(dependencies, vec!["sha2".to_string()]);
+    assert_eq!(
+        dependencies,
+        vec![
+            "fax".to_string(),
+            "flate2".to_string(),
+            "sha2".to_string(),
+            "weezl".to_string(),
+            "zune-jpeg".to_string(),
+        ]
+    );
     let lower = manifest.to_lowercase();
     for forbidden in [
         "lightcraft",

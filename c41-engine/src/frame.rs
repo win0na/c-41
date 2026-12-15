@@ -237,17 +237,23 @@ impl NormalizedRect {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SampleType {
     U8,
+    I8,
     U16,
+    I16,
+    U32,
+    I32,
     F32,
+    F64,
 }
 
 impl SampleType {
     /// Bytes occupied by one sample.
     pub const fn bytes(self) -> usize {
         match self {
-            Self::U8 => 1,
-            Self::U16 => 2,
-            Self::F32 => 4,
+            Self::U8 | Self::I8 => 1,
+            Self::U16 | Self::I16 => 2,
+            Self::U32 | Self::I32 | Self::F32 => 4,
+            Self::F64 => 8,
         }
     }
 }
@@ -282,8 +288,13 @@ pub enum PixelLayout {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Samples {
     U8(Vec<u8>),
+    I8(Vec<i8>),
     U16(Vec<u16>),
+    I16(Vec<i16>),
+    U32(Vec<u32>),
+    I32(Vec<i32>),
     F32(Vec<f32>),
+    F64(Vec<f64>),
 }
 
 impl Samples {
@@ -291,8 +302,13 @@ impl Samples {
     pub const fn sample_type(&self) -> SampleType {
         match self {
             Self::U8(_) => SampleType::U8,
+            Self::I8(_) => SampleType::I8,
             Self::U16(_) => SampleType::U16,
+            Self::I16(_) => SampleType::I16,
+            Self::U32(_) => SampleType::U32,
+            Self::I32(_) => SampleType::I32,
             Self::F32(_) => SampleType::F32,
+            Self::F64(_) => SampleType::F64,
         }
     }
 
@@ -300,8 +316,13 @@ impl Samples {
     pub fn len(&self) -> usize {
         match self {
             Self::U8(data) => data.len(),
+            Self::I8(data) => data.len(),
             Self::U16(data) => data.len(),
+            Self::I16(data) => data.len(),
+            Self::U32(data) => data.len(),
+            Self::I32(data) => data.len(),
             Self::F32(data) => data.len(),
+            Self::F64(data) => data.len(),
         }
     }
 

@@ -10,4 +10,8 @@ name = "c41_engine"
 path = "src/lib.rs"
 
 [dependencies]
+fax = "0.3"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 sha2 = "0.10"
+weezl = "0.2"
+zune-jpeg = "0.5.15"

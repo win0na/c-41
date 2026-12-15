@@ -103,11 +103,12 @@ rejected. Apple framework bindings stay in Swift and the FFI layer.
 | --- | --- | --- | --- |
 | Rust standard library | Core types, threads, formatting, and math | MIT or Apache-2.0 | Allowed |
 | `rayon` | Tile worker pool with deterministic reduction boundaries | MIT or Apache-2.0 | Proposed, audit before use |
-| `flate2` with `miniz_oxide` Rust backend | TIFF Deflate compression and decompression | MIT or Apache-2.0 | Proposed, audit before use |
-| `weezl` | TIFF LZW encoding and decoding | MIT or Apache-2.0 | Proposed, audit before use |
+| `flate2` with `miniz_oxide` Rust backend | TIFF Deflate compression and decompression | MIT or Apache-2.0 | Allowed: flate2 1.1 with `rust_backend`, audited pure Rust |
+| `weezl` | TIFF LZW encoding and decoding | MIT or Apache-2.0 | Allowed: weezl 0.2.1, audited pure Rust |
+| `fax` | TIFF CCITT Group 3 and Group 4 decoding and encoding | MIT | Allowed: fax 0.3.0, audited pure Rust |
 | `roxmltree` | Read-only XMP XML parsing before the engine's preserving writer | MIT or Apache-2.0 | Proposed, audit before use |
 | `sha2` | Content hashes for cache keys and manifests | MIT or Apache-2.0 | Allowed: sha2 0.10.9, audited with its MIT or Apache-2.0 RustCrypto dependencies |
-| `zune-jpeg` | JPEG payload decoding for JPEG-in-TIFF probes | MIT or Apache-2.0 | Proposed, audit before use |
+| `zune-jpeg` | JPEG payload decoding for JPEG-in-TIFF probes | MIT or Apache-2.0 | Allowed: zune-jpeg 0.5.15, audited pure Rust |
 | `jpeg-encoder` | JPEG output encoding if the owned encoder does not meet gates | MIT or Apache-2.0 | Proposed, audit before use |
 | `png` | PNG fixture decoding in tests only | MIT or Apache-2.0 | Proposed, dev-only |
 

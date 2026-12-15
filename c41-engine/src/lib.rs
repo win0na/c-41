@@ -8,10 +8,18 @@
 #![forbid(unsafe_code)]
 
 pub mod backend;
+pub mod color;
+pub mod dust;
+pub mod effects;
+pub mod film;
 pub mod frame;
+pub mod geometry;
+pub mod heal;
 pub mod job;
+pub mod masks;
 pub mod pipeline;
 pub mod settings;
+pub mod tiff;
 pub mod tone;
 
 /// The engine package version used in deterministic fingerprints.
