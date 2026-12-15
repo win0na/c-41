@@ -207,7 +207,7 @@ struct ContactSheetView: View {
             }
             .frame(width: width, height: picture)
             .clipped()
-            Text(caption(for: index, scan: scan))
+            Text(captionText(for: index, scan: scan))
                 .font(.system(size: max(6, width * 0.075)))
                 .foregroundStyle(.black.opacity(0.72))
                 .lineLimit(1)
@@ -216,7 +216,7 @@ struct ContactSheetView: View {
         }
     }
 
-    private func caption(for index: Int, scan: ScanRecord?) -> String {
+    private func captionText(for index: Int, scan: ScanRecord?) -> String {
         let number = String(format: "%02d", index + 1)
         let name = scan.map { String($0.name.prefix(12)) } ?? ""
         return name.isEmpty ? number : number + " " + name
@@ -333,7 +333,7 @@ struct ContactSheetView: View {
         let scans = stack.scans
         let frames = scans.count == 1 ? "frame" : "frames"
         let captions = scans.enumerated().map { index, scan in
-            caption(for: index, scan: scan)
+            captionText(for: index, scan: scan)
         }
         let title = rollTitle(stack, index: 0)
         let paper = self.paper
