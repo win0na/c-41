@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["ffi", "parity"]
+members = ["c41-engine", "ffi", "parity"]
 exclude = ["engine"]
 
 [workspace.package]

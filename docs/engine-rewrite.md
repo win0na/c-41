@@ -106,7 +106,7 @@ rejected. Apple framework bindings stay in Swift and the FFI layer.
 | `flate2` with `miniz_oxide` Rust backend | TIFF Deflate compression and decompression | MIT or Apache-2.0 | Proposed, audit before use |
 | `weezl` | TIFF LZW encoding and decoding | MIT or Apache-2.0 | Proposed, audit before use |
 | `roxmltree` | Read-only XMP XML parsing before the engine's preserving writer | MIT or Apache-2.0 | Proposed, audit before use |
-| `sha2` | Content hashes for cache keys and manifests | MIT or Apache-2.0 | Proposed, audit before use |
+| `sha2` | Content hashes for cache keys and manifests | MIT or Apache-2.0 | Allowed: sha2 0.10.9, audited with its MIT or Apache-2.0 RustCrypto dependencies |
 | `zune-jpeg` | JPEG payload decoding for JPEG-in-TIFF probes | MIT or Apache-2.0 | Proposed, audit before use |
 | `jpeg-encoder` | JPEG output encoding if the owned encoder does not meet gates | MIT or Apache-2.0 | Proposed, audit before use |
 | `png` | PNG fixture decoding in tests only | MIT or Apache-2.0 | Proposed, dev-only |

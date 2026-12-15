@@ -1,0 +1,13 @@
+[package]
+name = "c41-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "c41_engine"
+path = "src/lib.rs"
+
+[dependencies]
+sha2 = "0.10"

@@ -10,8 +10,8 @@ if [[ ${1:-} == --fast ]]; then
 fi
 
 cargo fmt --check
-cargo clippy --locked -p C41-ffi -p C41-parity --all-targets -- -D warnings
-cargo test --locked -p C41-ffi -p C41-parity
+cargo clippy --locked -p c41-engine -p C41-ffi -p C41-parity --all-targets -- -D warnings
+cargo test --locked -p c41-engine -p C41-ffi -p C41-parity
 
 if command -v swift-format >/dev/null 2>&1; then
     swift-format lint --strict --recursive Sources Tests UITests
