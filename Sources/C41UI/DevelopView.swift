@@ -436,7 +436,9 @@ public struct DevelopView: View {
                     .padding(.bottom, 12)
             }
         }
-        .background(Theme.panel)
+        // The panel stops at the content edge: bleeding into the safe area made
+        // the navigation bar look like a continuation of the sidebar.
+        .background(Theme.panel, ignoresSafeAreaEdges: [])
     }
 
     private func detectDust() {
