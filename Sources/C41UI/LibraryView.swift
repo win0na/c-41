@@ -33,7 +33,6 @@ public struct LibraryView: View {
             }
             .navigationTitle("Library")
             .searchable(text: $query, prompt: "Search scans")
-            .onChange(of: query) { _, _ in load() }
             .toolbar {
                 Button("Import", systemImage: "plus") { isImporting = true }
                     .accessibilityLabel("Import scans")
@@ -67,7 +66,7 @@ public struct LibraryView: View {
                     save(metadata, for: item)
                 }
             }
-            .task { load() }
+            .task(id: query) { await search() }
         }
     }
 
@@ -126,7 +125,10 @@ public struct LibraryView: View {
                             .foregroundStyle(.secondary)
                         LazyVGrid(
                             columns: [
-                                GridItem(.adaptive(minimum: 200), spacing: 16)
+                                GridItem(
+                                    .adaptive(minimum: 200, maximum: 260),
+                                    spacing: 16
+                                )
                             ],
                             spacing: 16
                         ) {
@@ -158,6 +160,26 @@ public struct LibraryView: View {
             return "\(stock) · \(frames)"
         }
         return frames
+    }
+
+    private func search() async {
+        if !query.isEmpty {
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        guard !Task.isCancelled else { return }
+        do {
+            let opened = try catalog ?? Catalog(url: catalogURL())
+            catalog = opened
+            let term = query
+            let records = try await Task.detached(priority: .userInitiated) {
+                term.isEmpty ? try opened.items() : try opened.search(term)
+            }.value
+            guard !Task.isCancelled else { return }
+            items = records
+            stacks = Self.grouped(records)
+        } catch {
+            message = error.localizedDescription
+        }
     }
 
     private func load() {

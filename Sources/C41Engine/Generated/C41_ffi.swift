@@ -688,6 +688,85 @@ public func FfiConverterTypeDustSpot_lift(_ buf: RustBuffer) throws -> DustSpot 
 
 
 /**
+ * A heal spot in normalised coordinates of the developed frame.
+ */
+public struct HealSpot: Equatable, Hashable {
+    /**
+     * Horizontal centre as a fraction of the frame width, 0..1.
+     */
+    public var x: Float
+    /**
+     * Vertical centre as a fraction of the frame height, 0..1.
+     */
+    public var y: Float
+    /**
+     * Radius as a fraction of the frame width.
+     */
+    public var radius: Float
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * Horizontal centre as a fraction of the frame width, 0..1.
+         */x: Float, 
+        /**
+         * Vertical centre as a fraction of the frame height, 0..1.
+         */y: Float, 
+        /**
+         * Radius as a fraction of the frame width.
+         */radius: Float) {
+        self.x = x
+        self.y = y
+        self.radius = radius
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension HealSpot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHealSpot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HealSpot {
+        return
+            try HealSpot(
+                x: FfiConverterFloat.read(from: &buf), 
+                y: FfiConverterFloat.read(from: &buf), 
+                radius: FfiConverterFloat.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: HealSpot, into buf: inout [UInt8]) {
+        FfiConverterFloat.write(value.x, into: &buf)
+        FfiConverterFloat.write(value.y, into: &buf)
+        FfiConverterFloat.write(value.radius, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHealSpot_lift(_ buf: RustBuffer) throws -> HealSpot {
+    return try FfiConverterTypeHealSpot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeHealSpot_lower(_ value: HealSpot) -> RustBuffer {
+    return FfiConverterTypeHealSpot.lower(value)
+}
+
+
+/**
  * An RGBA8 image the app can draw.
  */
 public struct Preview: Equatable, Hashable {
@@ -1014,6 +1093,31 @@ fileprivate struct FfiConverterSequenceTypeDustSpot: FfiConverterRustBuffer {
         return seq
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeHealSpot: FfiConverterRustBuffer {
+    typealias SwiftType = [HealSpot]
+
+    public static func write(_ value: [HealSpot], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeHealSpot.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [HealSpot] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [HealSpot]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeHealSpot.read(from: &buf))
+        }
+        return seq
+    }
+}
 /**
  * Find bright specks against their local median.
  *
@@ -1034,7 +1138,7 @@ public func detectDust(pixels: Data, width: UInt32, height: UInt32, threshold: F
 /**
  * Inverts and develops an encoded image into an 8-bit JPEG with a profile.
  */
-public func developJpeg(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float, longEdge: UInt32, quality: UInt8)throws  -> Data  {
+public func developJpeg(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float, longEdge: UInt32, heals: [HealSpot], quality: UInt8)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_C41_ffi_fn_func_develop_jpeg(
@@ -1065,6 +1169,7 @@ public func developJpeg(scan: Data, exposure: Float, contrast: Float, saturation
         FfiConverterFloat.lower(shadowTint),
         FfiConverterFloat.lower(highlightTint),
         FfiConverterUInt32.lower(longEdge),
+        FfiConverterSequenceTypeHealSpot.lower(heals),
         FfiConverterUInt8.lower(quality),uniffiCallStatus
     )
 })
@@ -1107,7 +1212,7 @@ public func developPreview(scan: Data, exposure: Float, contrast: Float, saturat
 /**
  * Inverts and develops an encoded image into a 16-bit TIFF with a profile.
  */
-public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float, longEdge: UInt32)throws  -> Data  {
+public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation: Float, monochrome: Bool, profile: ProfileChoice, invert: Bool, grain: Float, vignette: Float, sharpen: Float, sharpenMask: Float, halation: Float, noise: Float, curve: Float, mixRed: Float, mixGreen: Float, outputSharpen: Float, cropLeft: Float, cropTop: Float, cropRight: Float, cropBottom: Float, rotation: UInt32, flip: Bool, straighten: Float, shadowTint: Float, highlightTint: Float, longEdge: UInt32, heals: [HealSpot])throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeDevelopError_lift) {
         uniffiCallStatus in
     uniffi_C41_ffi_fn_func_develop_tiff(
@@ -1137,7 +1242,8 @@ public func developTiff(scan: Data, exposure: Float, contrast: Float, saturation
         FfiConverterFloat.lower(straighten),
         FfiConverterFloat.lower(shadowTint),
         FfiConverterFloat.lower(highlightTint),
-        FfiConverterUInt32.lower(longEdge),uniffiCallStatus
+        FfiConverterUInt32.lower(longEdge),
+        FfiConverterSequenceTypeHealSpot.lower(heals),uniffiCallStatus
     )
 })
 }
@@ -1188,13 +1294,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_C41_ffi_checksum_func_detect_dust() != 646) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_C41_ffi_checksum_func_develop_jpeg() != 38567) {
+    if (uniffi_C41_ffi_checksum_func_develop_jpeg() != 25273) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_C41_ffi_checksum_func_develop_preview() != 19974) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_C41_ffi_checksum_func_develop_tiff() != 24935) {
+    if (uniffi_C41_ffi_checksum_func_develop_tiff() != 36315) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_C41_ffi_checksum_func_heal_dust() != 50363) {

@@ -459,6 +459,34 @@ mod tests {
     }
 
     #[test]
+    fn healing_samples_removes_a_bright_speck() {
+        let (width, height) = (32usize, 32usize);
+        let surround = [0.1f32; 3];
+        let mut pixels = vec![surround; width * height];
+        for y in 10..12 {
+            for x in 10..12 {
+                pixels[y * width + x] = [1.0f32; 3];
+            }
+        }
+        let healed = heal_samples(
+            pixels,
+            width,
+            height,
+            &[HealSpot {
+                x: 11.0 / 32.0,
+                y: 11.0 / 32.0,
+                radius: 2.0 / 32.0,
+            }],
+        );
+        for y in 10..12 {
+            for x in 10..12 {
+                assert_eq!(healed[y * width + x], surround);
+            }
+        }
+        assert_eq!(healed[0], surround);
+    }
+
+    #[test]
     fn output_sharpening_changes_the_export() {
         let scan = include_bytes!("../tests/fixtures/ramp.png").to_vec();
         let plain = develop_tiff(
@@ -489,6 +517,7 @@ mod tests {
             0.0,
             0.0,
             0,
+            vec![],
         )
         .unwrap();
         let sharp = develop_tiff(
@@ -519,6 +548,7 @@ mod tests {
             0.0,
             0.0,
             0,
+            vec![],
         )
         .unwrap();
         let a = decode_rgb(&plain).unwrap().pixels;
@@ -1183,6 +1213,17 @@ pub fn develop_preview(
     })
 }
 
+/// A heal spot in normalised coordinates of the developed frame.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct HealSpot {
+    /// Horizontal centre as a fraction of the frame width, 0..1.
+    pub x: f32,
+    /// Vertical centre as a fraction of the frame height, 0..1.
+    pub y: f32,
+    /// Radius as a fraction of the frame width.
+    pub radius: f32,
+}
+
 /// A bright speck the detector wants reviewed.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct DustSpot {
@@ -1342,6 +1383,63 @@ pub fn heal_dust(pixels: Vec<u8>, width: u32, height: u32, spots: Vec<DustSpot>)
         }
     }
     out
+}
+
+/// Replace each heal spot with the median colour around it.
+fn heal_samples(
+    mut pixels: Vec<[f32; 3]>,
+    width: usize,
+    height: usize,
+    spots: &[HealSpot],
+) -> Vec<[f32; 3]> {
+    if width < 3 || height < 3 || pixels.len() < width * height {
+        return pixels;
+    }
+    for spot in spots {
+        let cx = (spot.x.clamp(0.0, 1.0) * width as f32).round() as usize;
+        let cy = (spot.y.clamp(0.0, 1.0) * height as f32).round() as usize;
+        if cx >= width || cy >= height {
+            continue;
+        }
+        let r = ((spot.radius.max(0.0) * width as f32).round() as usize + 2).clamp(2, 64);
+        let x0 = cx.saturating_sub(r);
+        let x1 = (cx + r).min(width - 1);
+        let y0 = cy.saturating_sub(r);
+        let y1 = (cy + r).min(height - 1);
+        let mut border: Vec<[f32; 3]> = Vec::new();
+        for xx in x0..=x1 {
+            if y0 > 0 {
+                border.push(pixels[(y0 - 1) * width + xx]);
+            }
+            if y1 + 1 < height {
+                border.push(pixels[(y1 + 1) * width + xx]);
+            }
+        }
+        for yy in y0..=y1 {
+            if x0 > 0 {
+                border.push(pixels[yy * width + (x0 - 1)]);
+            }
+            if x1 + 1 < width {
+                border.push(pixels[yy * width + (x1 + 1)]);
+            }
+        }
+        if border.is_empty() {
+            continue;
+        }
+        let mut fill = [0.0f32; 3];
+        for channel in 0..3 {
+            let mut values: Vec<f32> = border.iter().map(|p| p[channel]).collect();
+            values.sort_by(|a, b| a.total_cmp(b));
+            fill[channel] = values[values.len() / 2];
+        }
+        for yy in y0..=y1 {
+            let row = &mut pixels[yy * width + x0..=yy * width + x1];
+            for pixel in row {
+                *pixel = fill;
+            }
+        }
+    }
+    pixels
 }
 
 /// Add deterministic luminance grain before the tone stage.
@@ -1863,6 +1961,7 @@ struct DevelopKnobs {
     shadow_tint: f32,
     highlight_tint: f32,
     long_edge: u32,
+    heals: Vec<HealSpot>,
 }
 
 /// The developed samples and the options that encode them.
@@ -1949,6 +2048,7 @@ fn develop_pixels(scan: Vec<u8>, knobs: DevelopKnobs) -> Result<Developed, Devel
         rotate_flip(converted, width, height, knobs.rotation, knobs.flip);
     let (converted, width, height) = straighten_pixels(converted, width, height, knobs.straighten);
     let (converted, width, height) = resample(converted, width, height, knobs.long_edge);
+    let converted = heal_samples(converted, width as usize, height as usize, &knobs.heals);
     let converted = add_sharpen(
         converted,
         width as usize,
@@ -1995,6 +2095,7 @@ pub fn develop_tiff(
     shadow_tint: f32,
     highlight_tint: f32,
     long_edge: u32,
+    heals: Vec<HealSpot>,
 ) -> Result<Vec<u8>, DevelopError> {
     let knobs = DevelopKnobs {
         exposure,
@@ -2023,6 +2124,7 @@ pub fn develop_tiff(
         shadow_tint,
         highlight_tint,
         long_edge,
+        heals,
     };
     let developed = develop_pixels(scan, knobs)?;
     export_samples(
@@ -2065,6 +2167,7 @@ pub fn develop_jpeg(
     shadow_tint: f32,
     highlight_tint: f32,
     long_edge: u32,
+    heals: Vec<HealSpot>,
     quality: u8,
 ) -> Result<Vec<u8>, DevelopError> {
     let knobs = DevelopKnobs {
@@ -2094,6 +2197,7 @@ pub fn develop_jpeg(
         shadow_tint,
         highlight_tint,
         long_edge,
+        heals,
     };
     let developed = develop_pixels(scan, knobs)?;
     jpeg_samples(

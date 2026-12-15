@@ -207,11 +207,19 @@ struct ContactSheetView: View {
             }
             .frame(width: width, height: picture)
             .clipped()
-            Text(String(format: "%02d", index + 1))
-                .font(.system(size: max(7, width * 0.1)))
+            Text(caption(for: index, scan: scan))
+                .font(.system(size: max(6, width * 0.075)))
                 .foregroundStyle(.black.opacity(0.72))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .frame(width: width, height: caption)
         }
+    }
+
+    private func caption(for index: Int, scan: ScanRecord?) -> String {
+        let number = String(format: "%02d", index + 1)
+        let name = scan.map { String($0.name.prefix(12)) } ?? ""
+        return name.isEmpty ? number : number + " " + name
     }
 
     private var summary: some View {
@@ -325,8 +333,7 @@ struct ContactSheetView: View {
         let scans = stack.scans
         let frames = scans.count == 1 ? "frame" : "frames"
         let captions = scans.enumerated().map { index, scan in
-            let name = String(scan.name.prefix(12))
-            return String(format: "%02d", index + 1) + " " + name
+            caption(for: index, scan: scan)
         }
         let title = rollTitle(stack, index: 0)
         let paper = self.paper

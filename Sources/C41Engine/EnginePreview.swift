@@ -40,6 +40,22 @@ public struct EngineDustSpot: Sendable, Equatable {
     public let strength: Float
 }
 
+/// A heal spot in normalised coordinates of the developed frame.
+public struct EngineHealSpot: Sendable, Equatable {
+    /// Horizontal centre as a fraction of the frame width, 0..1.
+    public let x: Double
+    /// Vertical centre as a fraction of the frame height, 0..1.
+    public let y: Double
+    /// Radius as a fraction of the frame width.
+    public let radius: Double
+
+    public init(x: Double, y: Double, radius: Double) {
+        self.x = x
+        self.y = y
+        self.radius = radius
+    }
+}
+
 /// The output space the preview is soft proofed against.
 public enum EngineProof: Equatable, Sendable {
     case none
@@ -162,6 +178,32 @@ public enum EngineDevelop {
         )
     }
 
+    /// Heal normalised spots on a developed preview.
+    public static func heal(
+        _ preview: EnginePreview,
+        heals: [EngineHealSpot]
+    ) -> EnginePreview {
+        guard !heals.isEmpty, preview.width > 0, preview.height > 0 else {
+            return preview
+        }
+        let spots = heals.map { spot in
+            EngineDustSpot(
+                x: UInt32(
+                    (min(max(spot.x, 0), 1) * Double(preview.width)).rounded()
+                ),
+                y: UInt32(
+                    (min(max(spot.y, 0), 1) * Double(preview.height)).rounded()
+                ),
+                radius: UInt32(
+                    (min(max(spot.radius, 0), 1) * Double(preview.width))
+                        .rounded()
+                ),
+                strength: 0
+            )
+        }
+        return heal(preview, spots: spots)
+    }
+
     /// The file an export writes.
     public enum EngineExport: Sendable, Equatable {
         case tiff
@@ -196,8 +238,16 @@ public enum EngineDevelop {
         shadowTint: Double,
         highlightTint: Double,
         longEdge: UInt32,
+        heals: [EngineHealSpot],
         format: EngineExport
     ) throws -> Data {
+        let spots = heals.map {
+            HealSpot(
+                x: Float($0.x),
+                y: Float($0.y),
+                radius: Float($0.radius)
+            )
+        }
         switch format {
         case .tiff:
             return try developTiff(
@@ -227,7 +277,8 @@ public enum EngineDevelop {
                 straighten: Float(straighten),
                 shadowTint: Float(shadowTint),
                 highlightTint: Float(highlightTint),
-                longEdge: longEdge
+                longEdge: longEdge,
+                heals: spots
             )
         case .jpeg:
             return try developJpeg(
@@ -258,6 +309,7 @@ public enum EngineDevelop {
                 shadowTint: Float(shadowTint),
                 highlightTint: Float(highlightTint),
                 longEdge: longEdge,
+                heals: spots,
                 quality: 82
             )
         }

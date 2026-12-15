@@ -24,6 +24,11 @@ enum DevelopTool: String, CaseIterable, Identifiable {
     }
 }
 
+private struct PreviewRequest: Equatable {
+    let settings: DevelopSettings
+    let showsFullFrame: Bool
+}
+
 struct DevelopSettings: Equatable {
     var inversion = true
     var exposure = 0.0
@@ -51,6 +56,7 @@ struct DevelopSettings: Equatable {
     var shadowTint = 0.0
     var highlightTint = 0.0
     var longEdge = 0
+    var heals: [EngineHealSpot] = []
 }
 
 public struct DevelopView: View {
@@ -74,6 +80,11 @@ public struct DevelopView: View {
     @State private var undoStack: [DevelopSettings] = []
     @State private var redoStack: [DevelopSettings] = []
     @State private var editStart: DevelopSettings?
+    @ScaledMetric(relativeTo: .body) private var compactFilmstrip: CGFloat = 72
+    @ScaledMetric(relativeTo: .body) private var regularFilmstrip: CGFloat = 92
+    @ScaledMetric(relativeTo: .body) private var inspectorSide: CGFloat = 300
+    @ScaledMetric(relativeTo: .body) private var inspectorBottom: CGFloat = 300
+    @ScaledMetric(relativeTo: .body) private var toolTile: CGFloat = 44
 
     public init(
         scan: Data? = nil,
@@ -138,36 +149,49 @@ public struct DevelopView: View {
                             }
                     }
                 }
-                .task(id: settings) {
+                .task(
+                    id: PreviewRequest(
+                        settings: settings,
+                        showsFullFrame: tool == .crop
+                    )
+                ) {
                     let values = settings
-                    let preview = await Task.detached(priority: .userInitiated) {
-                        try? EngineDevelop.preview(
-                            scan: scan,
-                            exposure: values.exposure,
-                            contrast: values.contrast,
-                            saturation: values.saturation,
-                            monochrome: values.monochrome,
-                            invert: values.inversion,
-                            grain: values.grain,
-                            vignette: values.vignette,
-                            sharpen: values.sharpen,
-                            mask: values.sharpenMask,
-                            halation: values.halation,
-                            noise: values.noise,
-                            curve: values.curve,
-                            proof: values.proof,
-                            mixRed: values.mixRed,
-                            mixGreen: values.mixGreen,
-                            cropLeft: values.cropLeft,
-                            cropTop: values.cropTop,
-                            cropRight: values.cropRight,
-                            cropBottom: values.cropBottom,
-                            rotation: UInt32(values.rotation),
-                            flip: values.flip,
-                            straighten: values.straighten,
-                            shadowTint: values.shadowTint,
-                            highlightTint: values.highlightTint
-                        )
+                    let fullFrame = tool == .crop
+                    let preview: EnginePreview? = await Task.detached(
+                        priority: .userInitiated
+                    ) { () -> EnginePreview? in
+                        guard
+                            let base = try? EngineDevelop.preview(
+                                scan: scan,
+                                exposure: values.exposure,
+                                contrast: values.contrast,
+                                saturation: values.saturation,
+                                monochrome: values.monochrome,
+                                invert: values.inversion,
+                                grain: values.grain,
+                                vignette: values.vignette,
+                                sharpen: values.sharpen,
+                                mask: values.sharpenMask,
+                                halation: values.halation,
+                                noise: values.noise,
+                                curve: values.curve,
+                                proof: values.proof,
+                                mixRed: values.mixRed,
+                                mixGreen: values.mixGreen,
+                                cropLeft: fullFrame ? 0 : values.cropLeft,
+                                cropTop: fullFrame ? 0 : values.cropTop,
+                                cropRight: fullFrame ? 0 : values.cropRight,
+                                cropBottom: fullFrame ? 0 : values.cropBottom,
+                                rotation: UInt32(values.rotation),
+                                flip: values.flip,
+                                straighten: values.straighten,
+                                shadowTint: values.shadowTint,
+                                highlightTint: values.highlightTint
+                            )
+                        else { return nil }
+                        return values.heals.isEmpty || fullFrame
+                            ? base
+                            : EngineDevelop.heal(base, heals: values.heals)
                     }.value
                     self.preview = preview
                     image = preview?.makeImage()
@@ -184,11 +208,11 @@ public struct DevelopView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
                 filmstrip
-                    .frame(height: 72)
+                    .frame(height: compactFilmstrip)
                     .background(Theme.strip)
                 Divider()
                 inspector
-                    .frame(height: 300)
+                    .frame(height: inspectorBottom)
             }
         } else {
             HStack(spacing: 0) {
@@ -197,12 +221,12 @@ public struct DevelopView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     Divider()
                     filmstrip
-                        .frame(height: 92)
+                        .frame(height: regularFilmstrip)
                         .background(Theme.strip)
                 }
                 Divider()
                 inspector
-                    .frame(width: 300)
+                    .frame(width: inspectorSide)
             }
         }
     }
@@ -215,6 +239,20 @@ public struct DevelopView: View {
                     Image(decorative: image, scale: 1)
                         .resizable()
                         .scaledToFit()
+                        .overlay {
+                            GeometryReader { proxy in
+                                ZStack(alignment: .topLeading) {
+                                    if tool == .crop {
+                                        cropOverlay(size: proxy.size)
+                                    }
+                                    if tool == .detail && !dust.isEmpty {
+                                        dustMarkers(size: proxy.size)
+                                    }
+                                }
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
                 } else {
                     RoundedRectangle(cornerRadius: 6)
                         .fill(Color(white: 0.2))
@@ -247,7 +285,7 @@ public struct DevelopView: View {
                 } label: {
                     Label(item.rawValue, systemImage: item.systemImage)
                         .labelStyle(.iconOnly)
-                        .frame(width: 44, height: 44)
+                        .frame(width: toolTile, height: toolTile)
                         .background(
                             tool == item ? Theme.accent.opacity(0.25) : .clear,
                             in: RoundedRectangle(cornerRadius: 6)
@@ -380,27 +418,37 @@ public struct DevelopView: View {
                     .font(.subheadline)
                     Slider(value: $dustThreshold, in: 0.02...0.30)
                         .accessibilityLabel("Dust threshold")
+                    if !settings.heals.isEmpty {
+                        HStack {
+                            Text(healSummary)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Clear") {
+                                let before = settings
+                                settings.heals = []
+                                record(before)
+                            }
+                            .accessibilityLabel("Clear heals")
+                        }
+                    }
                     if dust.isEmpty {
                         Button("Detect Dust") { detectDust() }
                     } else {
                         Text(dust.count == 1 ? "1 spot" : "\(dust.count) spots")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Button("Heal All") {
-                            if let preview {
-                                let healed = EngineDevelop.heal(preview, spots: dust)
-                                self.preview = healed
-                                image = healed.makeImage()
-                                dust = []
-                            }
-                        }
-                        ForEach(dust.indices, id: \.self) { index in
+                        Button("Heal All") { healAll() }
+                        ForEach(Array(dust.enumerated()), id: \.offset) {
+                            index, spot in
                             HStack {
-                                Text("(\(dust[index].x), \(dust[index].y))")
+                                Text("(\(spot.x), \(spot.y))")
                                     .monospacedDigit()
                                 Spacer()
                                 Button("Accept") {
-                                    dust.remove(at: index)
+                                    if index < dust.count {
+                                        dust.remove(at: index)
+                                    }
                                 }
                             }
                             .font(.subheadline)
@@ -441,9 +489,73 @@ public struct DevelopView: View {
         .background(Theme.panel, ignoresSafeAreaEdges: [])
     }
 
+    private var healSummary: String {
+        settings.heals.count == 1 ? "1 heal" : "\(settings.heals.count) heals"
+    }
+
+    private func cropOverlay(size: CGSize) -> some View {
+        let left = size.width * CGFloat(settings.cropLeft / 100)
+        let right = size.width * CGFloat(settings.cropRight / 100)
+        let top = size.height * CGFloat(settings.cropTop / 100)
+        let bottom = size.height * CGFloat(settings.cropBottom / 100)
+        let width = max(size.width - left - right, 0)
+        let height = max(size.height - top - bottom, 0)
+        let rect = CGRect(x: left, y: top, width: width, height: height)
+        return ZStack(alignment: .topLeading) {
+            Path { path in
+                path.addRect(CGRect(origin: .zero, size: size))
+                path.addRect(rect)
+            }
+            .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
+            Rectangle()
+                .strokeBorder(Color.white, lineWidth: 1.5)
+                .frame(width: rect.width, height: rect.height)
+                .offset(x: rect.minX, y: rect.minY)
+        }
+    }
+
+    private func dustMarkers(size: CGSize) -> some View {
+        let frameWidth = CGFloat(max(preview?.width ?? 1, 1))
+        let frameHeight = CGFloat(max(preview?.height ?? 1, 1))
+        return ForEach(Array(dust.enumerated()), id: \.offset) { _, spot in
+            let radius =
+                max(
+                    CGFloat(spot.radius) / frameWidth * size.width + 6,
+                    8
+                )
+            Circle()
+                .strokeBorder(Color.white, lineWidth: 2)
+                .background(
+                    Circle().strokeBorder(Theme.accent, lineWidth: 1)
+                )
+                .frame(width: radius * 2, height: radius * 2)
+                .position(
+                    x: CGFloat(spot.x) / frameWidth * size.width,
+                    y: CGFloat(spot.y) / frameHeight * size.height
+                )
+        }
+    }
+
     private func detectDust() {
         guard let preview else { return }
         dust = EngineDevelop.dust(preview, threshold: Float(dustThreshold))
+    }
+
+    private func healAll() {
+        guard let preview, !dust.isEmpty else { return }
+        let frameWidth = Double(max(preview.width, 1))
+        let frameHeight = Double(max(preview.height, 1))
+        let added = dust.map { spot in
+            EngineHealSpot(
+                x: Double(spot.x) / frameWidth,
+                y: Double(spot.y) / frameHeight,
+                radius: Double(spot.radius) / frameWidth
+            )
+        }
+        let before = settings
+        settings.heals.append(contentsOf: added)
+        dust = []
+        record(before)
     }
 
     private func record(_ before: DevelopSettings) {
@@ -495,6 +607,7 @@ public struct DevelopView: View {
                     shadowTint: values.shadowTint,
                     highlightTint: values.highlightTint,
                     longEdge: UInt32(values.longEdge),
+                    heals: values.heals,
                     format: format
                 )
             }.value

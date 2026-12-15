@@ -250,7 +250,7 @@ RustBuffer uniffi_C41_ffi_fn_func_detect_dust(RustBuffer pixels, uint32_t width,
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_JPEG
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_JPEG
-RustBuffer uniffi_C41_ffi_fn_func_develop_jpeg(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, float output_sharpen, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, uint32_t long_edge, uint8_t quality, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_C41_ffi_fn_func_develop_jpeg(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, float output_sharpen, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, uint32_t long_edge, RustBuffer heals, uint8_t quality, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_PREVIEW
@@ -260,7 +260,7 @@ RustBuffer uniffi_C41_ffi_fn_func_develop_preview(RustBuffer scan, float exposur
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
 #define UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_DEVELOP_TIFF
-RustBuffer uniffi_C41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, float output_sharpen, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, uint32_t long_edge, RustCallStatus *_Nonnull out_status
+RustBuffer uniffi_C41_ffi_fn_func_develop_tiff(RustBuffer scan, float exposure, float contrast, float saturation, int8_t monochrome, RustBuffer profile, int8_t invert, float grain, float vignette, float sharpen, float sharpen_mask, float halation, float noise, float curve, float mix_red, float mix_green, float output_sharpen, float crop_left, float crop_top, float crop_right, float crop_bottom, uint32_t rotation, int8_t flip, float straighten, float shadow_tint, float highlight_tint, uint32_t long_edge, RustBuffer heals, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_C41_FFI_FN_FUNC_HEAL_DUST
