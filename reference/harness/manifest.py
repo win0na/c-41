@@ -187,7 +187,7 @@ def _require_gate_for_store(
     gate_store_path = record["restricted_store"]["path"]
     if _normalized_path(gate_store_path) != _normalized_path(store.root):
         raise ManifestWriteError(
-            "approved gate restricted_store.path does not match the target store"
+            "approved or waived gate restricted_store.path does not match the target store"
         )
     return record
 
@@ -198,21 +198,21 @@ def write_manifest(
     manifest: Mapping[str, Any] | str | os.PathLike[str],
     gate_path: Mapping[str, Any] | str | os.PathLike[str],
 ) -> dict[str, Any]:
-    """Validate and write a manifest only under an approved matching gate."""
+    """Validate and write a manifest only under an approved or waived matching gate."""
     record = _require_gate_for_store(store, gate_path)
     manifest_data = validate_manifest(manifest)
     if manifest_data["permission_reference"] != record["permission_reference"]:
         raise ManifestWriteError(
-            "manifest permission_reference does not match the approved gate"
+            "manifest permission_reference does not match the approved or waived gate"
         )
     if manifest_data["counsel_rule_version"] != record["counsel_rule_version"]:
         raise ManifestWriteError(
-            "manifest counsel_rule_version does not match the approved gate"
+            "manifest counsel_rule_version does not match the approved or waived gate"
         )
     manifest_store = manifest_data["restricted_store"]["path"]
     if _normalized_path(manifest_store) != _normalized_path(record["restricted_store"]["path"]):
         raise ManifestWriteError(
-            "manifest restricted_store.path does not match the approved gate"
+            "manifest restricted_store.path does not match the approved or waived gate"
         )
     store.write_json(rel_path, manifest_data)
     return manifest_data
@@ -224,7 +224,7 @@ def write_restricted_file(
     source_path: str | os.PathLike[str],
     gate_path: Mapping[str, Any] | str | os.PathLike[str],
 ) -> dict[str, Any]:
-    """Store a restricted reference output only under an approved gate."""
+    """Store a restricted reference output only under an approved or waived gate."""
     _require_gate_for_store(store, gate_path)
     return store.store_file(rel_path, source_path)
 
@@ -245,6 +245,6 @@ def write_restricted_bytes(
     data: bytes | bytearray | memoryview,
     gate_path: Mapping[str, Any] | str | os.PathLike[str],
 ) -> None:
-    """Store restricted bytes only under an approved gate."""
+    """Store restricted bytes only under an approved or waived gate."""
     _require_gate_for_store(store, gate_path)
     store.write_bytes(rel_path, data)

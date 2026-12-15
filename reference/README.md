@@ -22,11 +22,16 @@ session manifest.
 
 ## Gate records
 
-The gate record uses [gate-record.schema.json](gate-record.schema.json) with an
-explicit `candidate` or `approved` status. Approval requires signed permission
+The gate record uses [gate-record.schema.json](gate-record.schema.json) with a
+`candidate`, `approved`, or `waived` status. Approval requires signed permission
 and counsel records whose file hashes match, pinned build manifests that
 validate, and a non-empty approved reference set. A candidate record never
 closes the gate.
+
+A `waived` record carries an explicit `user_directed_waiver` with the user's
+direction, timestamp, and `ignored-by-user-direction` status. It requires valid
+build pins and keeps the role wall and restricted-store handling. Use it only
+when the user explicitly directs reference work without the permission record.
 
 The permission record, counsel rules, signed records, and restricted store stay
 outside the public repository. The default store path is
@@ -38,8 +43,8 @@ explicit operator use. The store uses owner-only directories and files.
 `reference/harness/` is a Python 3 standard-library harness. It validates strict
 JSON, manifests, gate records, build pins, and matrix coverage; protects the
 restricted store; captures REA status snapshots; generates deterministic
-synthetic probes; and runs export-matrix rows under an approved gate. Run its
-unit tests without touching a real store:
+synthetic probes; and runs export-matrix rows under an approved or waived gate.
+Run its unit tests without touching a real store:
 
 ```sh
 python3 -m unittest discover -s reference/harness/tests -t reference/harness -v
@@ -73,7 +78,14 @@ python3 reference/harness/c41ref.py validate-manifest MANIFEST_PATH
 ```
 
 The manifest writer refuses reference manifests and restricted outputs unless
-the gate record validates as approved and matches the target store.
+the gate record validates as approved or waived and matches the target store.
+
+`lightroom_driver.py` and `lightroom_plugin/` run a managed Lightroom Classic
+import, develop, and export job for one matrix row. `pv6_matrix.py` builds the
+PV6 reference matrix from the probe catalog and records unavailable cells with
+evidence hashes. `reference_metrics.py` summarizes stored outputs into probe,
+tone, patch, and banding metrics without copying restricted renders out of the
+store.
 
 ## Manifest
 
@@ -97,12 +109,13 @@ Reference probes cover:
   metadata.
 
 The synthetic generator creates matching 16-bit TIFF and linear DNG files with
-fixed metadata and hashes. ACR acceptance of the synthetic DNG files waits for
-the approved gate and pinned builds. Follow [chart-capture.md](chart-capture.md)
-for physical captures. Record the chart type, illumination, camera or scanner
-settings, white balance, and capture software for every capture. Store
-restricted reference renders in the approved store and keep only hashes or
-approved fixtures in the repository.
+fixed metadata and hashes. The linear DNG IFD sets `NewSubFileType=0`, which
+Camera Raw requires for the raw IFD. Lightroom Classic 15.5.1 accepted the
+generated probes in the private reference store. Follow
+[chart-capture.md](chart-capture.md) for physical captures. Record the chart
+type, illumination, camera or scanner settings, white balance, and capture
+software for every capture. Store restricted reference renders in the approved
+store and keep only hashes or approved fixtures in the repository.
 
 ## Build pins
 
@@ -124,8 +137,8 @@ cell in [matrix-coverage.schema.json](matrix-coverage.schema.json). Follow
 
 - [manifest.schema.json](manifest.schema.json): export, capture, specification,
   and handoff manifest schema.
-- [gate-record.schema.json](gate-record.schema.json): candidate and approved
-  Phase 0 gate records.
+- [gate-record.schema.json](gate-record.schema.json): candidate, approved, and
+  waived Phase 0 gate records.
 - [build-pin.schema.json](build-pin.schema.json): pinned ACR build and platform
   records.
 - [matrix-coverage.schema.json](matrix-coverage.schema.json): exported and
@@ -133,6 +146,8 @@ cell in [matrix-coverage.schema.json](matrix-coverage.schema.json). Follow
 - [specification-template.md](specification-template.md): written behavioral
   specification handed across the clean-room wall.
 - [handoff-checklist.md](handoff-checklist.md): implementation handoff gate.
+- [pv6-reference.md](pv6-reference.md): PV6 rendering specification observed
+  from Lightroom Classic 15.5.1.
 - [chart-capture.md](chart-capture.md): controlled chart and scan capture
   procedure.
 - [export-matrix.md](export-matrix.md): export-matrix row procedure.

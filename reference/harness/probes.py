@@ -28,7 +28,7 @@ DNG writer
     ``PhotometricInterpretation=34892`` (LinearRaw), 3 samples of 16-bit data,
     ``UniqueCameraModel``, Make/Model/Software, ``BlackLevel=[0, 0, 0]``,
     ``WhiteLevel=[65535, 65535, 65535]``, ``AsShotNeutral=[1/1, 1/1, 1/1]``,
-    ``ColorMatrix1`` holding the standard linear sRGB/D65-to-XYZ matrix as
+    ``ColorMatrix1`` holding the CIE XYZ (D65) to linear sRGB matrix as
     SRATIONALs, ``CalibrationIlluminant1=21`` (D65), and ``ActiveArea`` in
     top/left/bottom/right order.
 
@@ -73,19 +73,20 @@ GENERATOR_INFO = {
     "deterministic": True,
 }
 
-# Standard linear sRGB / D65 to CIE XYZ matrix, stored as SRATIONALs with a
-# common denominator of 10_000_000 so the decimal constants stay exact.
+# CIE XYZ (D65) to linear sRGB matrix, stored as SRATIONALs with a common
+# denominator of 10_000_000. DNG ColorMatrix1 maps XYZ to camera-native values,
+# so the inverse of the sRGB-to-XYZ matrix keeps our linear sRGB samples intact.
 _COLOR_MATRIX_DEN = 10_000_000
 COLOR_MATRIX1_SRATIONAL = (
-    (4_124_564, _COLOR_MATRIX_DEN),
-    (3_575_761, _COLOR_MATRIX_DEN),
-    (1_804_375, _COLOR_MATRIX_DEN),
-    (2_126_729, _COLOR_MATRIX_DEN),
-    (7_151_522, _COLOR_MATRIX_DEN),
-    (721_750, _COLOR_MATRIX_DEN),
-    (193_339, _COLOR_MATRIX_DEN),
-    (1_191_920, _COLOR_MATRIX_DEN),
-    (9_503_041, _COLOR_MATRIX_DEN),
+    (32_404_548, _COLOR_MATRIX_DEN),
+    (-15_371_389, _COLOR_MATRIX_DEN),
+    (-4_985_315, _COLOR_MATRIX_DEN),
+    (-9_692_664, _COLOR_MATRIX_DEN),
+    (18_760_109, _COLOR_MATRIX_DEN),
+    (415_561, _COLOR_MATRIX_DEN),
+    (556_434, _COLOR_MATRIX_DEN),
+    (-2_040_259, _COLOR_MATRIX_DEN),
+    (10_572_252, _COLOR_MATRIX_DEN),
 )
 
 _TIFF_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 10: 8}
@@ -315,13 +316,14 @@ def _build_tiff_bytes(width: int, height: int, pixel_data: bytes) -> bytes:
 def _build_dng_bytes(width: int, height: int, pixel_data: bytes) -> bytes:
     """Build a simple TIFF-based linear DNG.
 
-    ACR acceptance is pending the Phase 0 gate and pinned-build validation;
-    the structure follows the DNG 1.4 LinearRaw recipe.
+    Camera Raw requires NewSubFileType=0 on the LinearRaw IFD; the other tags
+    follow the DNG 1.4 LinearRaw recipe.
     """
     byte_count = len(pixel_data)
     if width <= 0 or height <= 0 or byte_count != width * height * 6:
         raise ValueError("pixel data length does not match RGB16 dimensions")
     tags = [
+        _tag_long(254, 0),  # NewSubFileType: full-resolution raw image (required by ACR)
         _tag_long(256, width),  # ImageWidth
         _tag_long(257, height),  # ImageLength
         _tag_shorts(258, (16, 16, 16)),  # BitsPerSample
@@ -534,6 +536,49 @@ def _build_shadow_toe_ramp() -> tuple[int, int, array, dict[str, Any]]:
     return width, height, pixels, known
 
 
+def _build_hue_ramp() -> tuple[int, int, array, dict[str, Any]]:
+    width = 2048
+    height = 16
+    stops = (
+        (65535, 0, 0),
+        (65535, 65535, 0),
+        (0, 65535, 0),
+        (0, 65535, 65535),
+        (0, 0, 65535),
+        (65535, 0, 65535),
+        (65535, 0, 0),
+    )
+    den = width - 1
+    row = array("H")
+    for x in range(width):
+        t = x * 6
+        segment = min(5, t // den)
+        remainder = t - segment * den
+        a = stops[segment]
+        b = stops[segment + 1]
+        for channel in range(3):
+            value = (a[channel] * (den - remainder) + b[channel] * remainder + den // 2) // den
+            row.append(value)
+    pixels = array("H")
+    for _ in range(height):
+        pixels.extend(row)
+    coords = [
+        (0, 0),
+        (den // 6, 0),
+        (den // 2, 0),
+        (5 * den // 6, 0),
+        (width - 1, 0),
+        (width - 1, height - 1),
+    ]
+    known = {
+        "ramp_axis": "x",
+        "formula": "piecewise linear interpolation across six segments: red, yellow, green, cyan, blue, magenta, red",
+        "stops_rgb16": [list(stop) for stop in stops],
+        "samples": _extract_samples(pixels, width, coords),
+    }
+    return width, height, pixels, known
+
+
 _MASK64 = (1 << 64) - 1
 _SM_SPLITMIX_MULT1 = 0xBF58476D1CE4E5B9
 _SM_SPLITMIX_MULT2 = 0x94D049BB133111EB
@@ -719,6 +764,48 @@ def _build_slanted_edge() -> tuple[int, int, array, dict[str, Any]]:
         "pivot_px": [pivot_x, pivot_y],
         "slope": "dx/dy = 1/32",
         "formula": "white when 32 * (x - 80) >= (y - 64)",
+        "samples": _extract_samples(pixels, width, coords),
+    }
+    return width, height, pixels, known
+
+
+def _build_slanted_edge_tone() -> tuple[int, int, array, dict[str, Any]]:
+    width = 160
+    height = 128
+    pivot_x = 80
+    pivot_y = 64
+    slope_den = 32
+    low = 8192
+    high = 49152
+    low_row = _solid_row(width, low)
+    high_row = _solid_row(width, high)
+    pixels = array("H")
+    for y in range(height):
+        rhs = y - pivot_y
+        rise = -((-rhs) // slope_den)
+        x_high = max(0, min(width, pivot_x + rise))
+        row = array("H")
+        row.extend(low_row[: x_high * 3])
+        row.extend(high_row[: (width - x_high) * 3])
+        pixels.extend(row)
+    coords = [
+        (0, 0),
+        (77, 0),
+        (78, 0),
+        (79, 64),
+        (80, 64),
+        (81, 64),
+        (80, 127),
+        (81, 127),
+        (82, 127),
+        (159, 127),
+    ]
+    known = {
+        "low_rgb16": [low, low, low],
+        "high_rgb16": [high, high, high],
+        "pivot_px": [pivot_x, pivot_y],
+        "slope": "dx/dy = 1/32",
+        "formula": "high when 32 * (x - 80) >= (y - 64)",
         "samples": _extract_samples(pixels, width, coords),
     }
     return width, height, pixels, known
@@ -915,6 +1002,12 @@ _PROBE_SPECS: tuple[_ProbeSpec, ...] = (
         _build_low_amplitude_ramp,
     ),
     _ProbeSpec(
+        "hue_ramp",
+        "Smooth horizontal saturated hue ramp through six RGB primaries and secondaries for PV6 banding tests.",
+        0,
+        _build_hue_ramp,
+    ),
+    _ProbeSpec(
         "highlight_shoulder_ramp",
         "Horizontal highlight ramp with a decreasing-slope shoulder from 49151 to 65535.",
         0,
@@ -949,6 +1042,12 @@ _PROBE_SPECS: tuple[_ProbeSpec, ...] = (
         "High-contrast slanted edge with slope dx/dy = 1/32 through (80, 64).",
         0,
         _build_slanted_edge,
+    ),
+    _ProbeSpec(
+        "slanted_edge_tone",
+        "Mid-contrast slanted edge with 8192 and 49152 levels for sharpening and clarity tests.",
+        0,
+        _build_slanted_edge_tone,
     ),
     _ProbeSpec(
         "siemens_star",

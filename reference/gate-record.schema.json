@@ -18,10 +18,29 @@
   ],
   "properties": {
     "schema_version": { "const": 1 },
-    "status": { "type": "string", "enum": ["candidate", "approved"] },
+    "status": { "type": "string", "enum": ["candidate", "approved", "waived"] },
     "gate_id": { "type": "string", "minLength": 1 },
     "created_utc": { "type": "string", "format": "date-time" },
     "operator": { "type": "string", "minLength": 1 },
+    "user_directed_waiver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "directed_by",
+        "directive",
+        "recorded_utc",
+        "permission_record_status"
+      ],
+      "properties": {
+        "directed_by": { "type": "string", "minLength": 1 },
+        "directive": { "type": "string", "minLength": 1 },
+        "recorded_utc": { "type": "string", "format": "date-time" },
+        "permission_record_status": {
+          "const": "ignored-by-user-direction"
+        },
+        "notes": { "type": "string" }
+      }
+    },
     "permission_reference": { "type": "string", "minLength": 1 },
     "counsel_rule_version": { "type": "string", "minLength": 1 },
     "permission_record": {

@@ -22,10 +22,19 @@ reviewer can replay the row without opening the restricted output.
 ## Driver
 
 Run matrix rows through `reference/harness/c41ref.py matrix-run` under an
-approved gate record. The command accepts a JSON matrix with one build ID and a
-list of rows. Each available row supplies an input file, a settings object, an
-output format, and a unique safe row ID. Each unavailable row supplies the cell,
-reason, check, and evidence hash or evidence path.
+approved or waived gate record. The command accepts a JSON matrix with one build
+ID and a list of rows. Each available row supplies an input file, a settings
+object, an output format, and a unique safe row ID. Each unavailable row
+supplies the cell, reason, check, and evidence hash or evidence path.
+
+Pass `--command` as the final option. Its value is an argv template with the
+placeholders below. On WSL with Lightroom Classic running on Windows, use
+`reference/harness/lightroom_driver.py` inside the template. The driver copies
+the input to the Windows work tree, writes a Lua job for the plugin in
+`reference/harness/lightroom_plugin/`, waits for the export, and copies the
+rendered file back to `<output>`. The plugin watches `C:/c41ref` by default.
+`C41_LIGHTROOM_WINDOWS_ROOT` and `C41_LIGHTROOM_WSL_ROOT` override the driver
+paths only when the installed plugin copy uses the same `WORK_ROOT`.
 
 The `--command` argv template uses these placeholders: `<input>`, `<settings>`,
 `<output>`, `<row>`, `<row_id>`, `<build_id>`, `<cell>`, and `<output_dir>`.

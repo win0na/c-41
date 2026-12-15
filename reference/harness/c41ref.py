@@ -162,8 +162,10 @@ def _cmd_validate_gate(args: argparse.Namespace) -> int:
             indent=2,
         )
     )
-    if record["status"] != "approved":
+    if record["status"] == "candidate":
         print("gate is not approved")
+    elif record["status"] == "waived":
+        print("gate is waived by recorded user direction")
     return 0
 
 
@@ -278,7 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
         "validate-manifest", help="validate a reference manifest"
     )
     validate_manifest.add_argument("path")
-    validate_manifest.add_argument("--gate", help="approved gate record path")
+    validate_manifest.add_argument("--gate", help="approved or waived gate record path")
     validate_manifest.set_defaults(func=_cmd_validate_manifest)
 
     gen = sub.add_parser("generate-probes", help="generate deterministic synthetic probes")
@@ -300,9 +302,9 @@ def build_parser() -> argparse.ArgumentParser:
     matrix_run.add_argument("--work-root")
     matrix_run.add_argument(
         "--command",
-        nargs="+",
+        nargs=argparse.REMAINDER,
         required=True,
-        help="argv template using placeholders such as <input> and <output>",
+        help="argv template using placeholders such as <input> and <output>; pass as the final option",
     )
     matrix_run.set_defaults(func=_cmd_matrix_run)
 

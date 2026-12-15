@@ -1,6 +1,6 @@
 """Export-matrix driver for Phase 0 reference exports.
 
-The driver validates a strict JSON matrix against an approved gate record and a
+The driver validates a strict JSON matrix against an approved or waived gate record and a
 pinned build, runs one command per available row without a shell, stores each
 output exclusively in the restricted store, and writes one manifest per
 available row plus one coverage record for every row.
@@ -527,7 +527,7 @@ def _find_build_pin(
 ) -> dict[str, Any]:
     entries = record.get("build_manifests")
     if not isinstance(entries, list):
-        raise MatrixError("approved gate record is missing build_manifests")
+        raise MatrixError("approved or waived gate record is missing build_manifests")
     matches: list[dict[str, Any]] = []
     for index, entry in enumerate(entries):
         if not isinstance(entry, Mapping):
@@ -545,11 +545,11 @@ def _find_build_pin(
         matches.append(pin)
     if not matches:
         raise MatrixError(
-            f"approved gate has no build pin matching build_id {build_id!r}"
+            f"approved or waived gate has no build pin matching build_id {build_id!r}"
         )
     if len(matches) > 1:
         raise MatrixError(
-            f"approved gate has multiple build pins matching build_id {build_id!r}"
+            f"approved or waived gate has multiple build pins matching build_id {build_id!r}"
         )
     return matches[0]
 
@@ -564,7 +564,7 @@ def _check_pin_alignment(
     ):
         if pin.get(field) != record.get(field):
             raise MatrixError(
-                f"build pin {field} does not match the approved gate record"
+                f"build pin {field} does not match the approved or waived gate record"
             )
 
 
@@ -577,7 +577,7 @@ def _require_approved_store(
     gate_store_path = record["restricted_store"]["path"]
     if os.path.realpath(gate_store_path) != os.path.realpath(store.root):
         raise MatrixError(
-            "approved gate restricted_store.path does not match the target store"
+            "approved or waived gate restricted_store.path does not match the target store"
         )
     return record
 

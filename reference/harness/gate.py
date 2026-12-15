@@ -322,6 +322,65 @@ def _validate_approved_gate(record: dict[str, Any], *, verify_files: bool) -> No
                 )
 
 
+def _validate_waived_gate(record: dict[str, Any], *, verify_files: bool) -> None:
+    waiver = record.get("user_directed_waiver")
+    if not isinstance(waiver, dict):
+        raise GateValidationError(
+            "waived gate record requires a user_directed_waiver object"
+        )
+    if waiver.get("permission_record_status") != "ignored-by-user-direction":
+        raise GateValidationError(
+            "waived gate permission_record_status must be "
+            "'ignored-by-user-direction'"
+        )
+    for field in ("directed_by", "directive", "recorded_utc"):
+        if not isinstance(waiver.get(field), str) or not waiver[field]:
+            raise GateValidationError(
+                f"waived gate user_directed_waiver.{field} must be a non-empty string"
+            )
+    build_manifests = record.get("build_manifests")
+    if not isinstance(build_manifests, list) or not build_manifests:
+        raise GateValidationError(
+            "waived gate record requires non-empty build_manifests"
+        )
+    store_root = record["restricted_store"]["path"]
+    if not verify_files:
+        return
+    if _path_overlaps_repo(store_root):
+        raise GateValidationError(
+            "restricted_store.path must stay outside the public repository"
+        )
+    for index, reference in enumerate(build_manifests):
+        label = f"build_manifests[{index}]"
+        raw = _read_referenced_file(
+            reference["path"],
+            store_root,
+            label=label,
+            reject_repo=False,
+        )
+        if _sha256_hex(raw) != reference["sha256"]:
+            raise GateValidationError(
+                f"{label}: sha256 does not match referenced file"
+            )
+        try:
+            pin_data = strict_json.load_bytes(raw, source=str(reference["path"]))
+        except strict_json.StrictJSONError as exc:
+            raise GateValidationError(
+                f"{label}: referenced build pin is not strict JSON: {exc}"
+            ) from exc
+        try:
+            pin = validate_build_pin(pin_data)
+        except schema.SchemaValidationError as exc:
+            raise GateValidationError(
+                f"{label}: referenced build pin is invalid: {exc}"
+            ) from exc
+        ref_build_id = reference.get("build_id")
+        if ref_build_id is not None and pin.get("build_id") != ref_build_id:
+            raise GateValidationError(
+                f"{label}: build_id does not match referenced build pin"
+            )
+
+
 def validate_gate_record(
     data_or_path: Mapping[str, Any] | str | os.PathLike[str],
     verify_files: bool = True,
@@ -332,21 +391,28 @@ def validate_gate_record(
         raise GateValidationError("gate record must be a JSON object")
     schema.validate(record, _load_schema("gate-record.schema.json"))
     status = record.get("status")
-    if status not in ("candidate", "approved"):
+    if status not in ("candidate", "approved", "waived"):
         raise GateValidationError(f"unsupported gate status: {status!r}")
     if status == "approved":
         _validate_approved_gate(record, verify_files=verify_files)
+    elif status == "waived":
+        _validate_waived_gate(record, verify_files=verify_files)
     return record
 
 
 def require_approved_gate(
     path: Mapping[str, Any] | str | os.PathLike[str],
 ) -> dict[str, Any]:
-    """Validate a gate record with file checks and require status 'approved'."""
+    """Validate a gate record allowed to perform reference writes.
+
+    A gate is writable when it is either fully approved or explicitly waived by
+    a recorded user direction. Candidate records never pass.
+    """
     record = validate_gate_record(path, verify_files=True)
-    if record.get("status") != "approved":
+    status = record.get("status")
+    if status not in ("approved", "waived"):
         raise GateNotApprovedError(
-            f"gate record status is {record.get('status')!r}, not 'approved'"
+            f"gate record status is {status!r}, not 'approved' or 'waived'"
         )
     return record
 
@@ -420,5 +486,47 @@ def create_candidate_gate_record(
         record["permission_record"] = dict(permission_record)
     if counsel_record is not None:
         record["counsel_record"] = dict(counsel_record)
+    validate_gate_record(record, verify_files=False)
+    return record
+
+
+def create_waived_gate_record(
+    permission_reference: str,
+    counsel_rule_version: str,
+    restricted_store: Mapping[str, Any],
+    rea_status_report_sha256: str,
+    waiver: Mapping[str, Any],
+    *,
+    operator: str | None = None,
+    created_utc: str | None = None,
+    gate_id: str | None = None,
+    role_wall: Mapping[str, Any] | None = None,
+    artifact_handling: Mapping[str, Any] | None = None,
+    build_manifests: Sequence[Mapping[str, Any]] = (),
+    approved_reference_set: Sequence[Mapping[str, Any]] = (),
+) -> dict[str, Any]:
+    """Build an explicitly user-waived gate record for reference work."""
+    record: dict[str, Any] = {
+        "schema_version": 1,
+        "status": "waived",
+        "created_utc": created_utc or _utc_now(),
+        "permission_reference": permission_reference,
+        "counsel_rule_version": counsel_rule_version,
+        "restricted_store": dict(restricted_store),
+        "rea_status_report_sha256": rea_status_report_sha256,
+        "role_wall": dict(role_wall if role_wall is not None else _DEFAULT_ROLE_WALL),
+        "artifact_handling": dict(
+            artifact_handling
+            if artifact_handling is not None
+            else _DEFAULT_ARTIFACT_HANDLING
+        ),
+        "build_manifests": [dict(item) for item in build_manifests],
+        "approved_reference_set": [dict(item) for item in approved_reference_set],
+        "user_directed_waiver": dict(waiver),
+    }
+    if operator is not None:
+        record["operator"] = operator
+    if gate_id is not None:
+        record["gate_id"] = gate_id
     validate_gate_record(record, verify_files=False)
     return record

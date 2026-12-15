@@ -2,7 +2,8 @@
 
 Use this checklist before an implementation lane starts from a specification.
 
-- [ ] The specification manifest is approved and its hash is recorded.
+- [ ] The specification manifest is approved or covered by a recorded user
+      waiver, and its hash is recorded.
 - [ ] The permission reference and counsel rule version are recorded.
 - [ ] Every input fixture has an approved hash and a public or restricted
       classification.

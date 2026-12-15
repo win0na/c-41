@@ -25,12 +25,14 @@ EXPECTED_PROBE_IDS = {
     "near_neutrals",
     "neutral_ramp",
     "low_amplitude_ramp",
+    "hue_ramp",
     "highlight_shoulder_ramp",
     "shadow_toe_ramp",
     "noise_field",
     "fine_lines",
     "checkerboard",
     "slanted_edge",
+    "slanted_edge_tone",
     "siemens_star",
     "geometry_grid",
 }
@@ -53,6 +55,7 @@ TIFF_TAG_TYPES = {
 }
 
 DNG_TAG_TYPES = {
+    254: 4,
     256: 4,
     257: 4,
     258: 3,
@@ -82,15 +85,15 @@ DNG_TAG_TYPES = {
 }
 
 EXPECTED_COLOR_MATRIX = (
-    (4124564, 10_000_000),
-    (3575761, 10_000_000),
-    (1804375, 10_000_000),
-    (2126729, 10_000_000),
-    (7151522, 10_000_000),
-    (721750, 10_000_000),
-    (193339, 10_000_000),
-    (1191920, 10_000_000),
-    (9503041, 10_000_000),
+    (32_404_548, 10_000_000),
+    (-15_371_389, 10_000_000),
+    (-4_985_315, 10_000_000),
+    (-9_692_664, 10_000_000),
+    (18_760_109, 10_000_000),
+    (415_561, 10_000_000),
+    (556_434, 10_000_000),
+    (-2_040_259, 10_000_000),
+    (10_572_252, 10_000_000),
 )
 
 
@@ -262,7 +265,7 @@ class ProbeGeneratorTests(unittest.TestCase):
 
         catalog_probes = catalog["probes"]
         self.assertEqual(set(catalog_probes), EXPECTED_PROBE_IDS)
-        self.assertEqual(len(catalog_probes), 13)
+        self.assertEqual(len(catalog_probes), 15)
         self.assertEqual(list(catalog_probes), list(probes.PROBE_IDS))
 
         expected_files = set()
@@ -376,6 +379,9 @@ class ProbeGeneratorTests(unittest.TestCase):
             _data, dng = self._load(probe_id, "dng")
             entries = dng.entries
             with self.subTest(probe=probe_id):
+                self.assertEqual(entries[254]["value"], (0,))
+                self.assertEqual(entries[254]["type"], 4)
+                self.assertEqual(entries[254]["count"], 1)
                 self.assertEqual(entries[271]["value"], "C-41")
                 self.assertEqual(entries[272]["value"], "C-41 Synthetic Probe")
                 self.assertEqual(entries[305]["value"], "c-41-phase0-synthetic-probes 0.1.0")

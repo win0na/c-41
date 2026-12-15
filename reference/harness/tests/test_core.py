@@ -547,6 +547,48 @@ class GateTests(FixtureMixin, IsolatedTestCase):
         )
         self.assertEqual(gate.validate_build_pin(fixture["build_pin"])["build_id"], "build-1")
 
+    def test_waived_gate_requires_direction_and_valid_build_pins(self) -> None:
+        fixture = self.make_gate_fixture()
+        base = fixture["record"]
+        waived = strict_json.loads(strict_json.dumps(base))
+        waived["status"] = "waived"
+        waived.pop("permission_record")
+        waived.pop("counsel_record")
+        waived["approved_reference_set"] = []
+        waived["user_directed_waiver"] = {
+            "directed_by": "test-only user",
+            "directive": "ignore the permission record for this reference run",
+            "recorded_utc": "2026-12-15T00:00:00Z",
+            "permission_record_status": "ignored-by-user-direction",
+        }
+        waived_path = self.tmp / "waived-gate.json"
+        waived_path.write_text(strict_json.dumps(waived), encoding="utf-8")
+        self.assertEqual(
+            gate.require_approved_gate(waived_path)["status"], "waived"
+        )
+
+        missing_waiver = strict_json.loads(strict_json.dumps(waived))
+        del missing_waiver["user_directed_waiver"]
+        with self.assertRaises(gate.GateValidationError):
+            gate.validate_gate_record(missing_waiver, verify_files=True)
+
+        empty_builds = strict_json.loads(strict_json.dumps(waived))
+        empty_builds["build_manifests"] = []
+        with self.assertRaises(gate.GateValidationError):
+            gate.validate_gate_record(empty_builds, verify_files=True)
+
+        tampered_pin = strict_json.loads(strict_json.dumps(waived))
+        tampered_pin["build_manifests"][0]["sha256"] = "0" * 64
+        with self.assertRaises(gate.GateValidationError):
+            gate.validate_gate_record(tampered_pin, verify_files=True)
+
+        candidate_path = self.tmp / "candidate-waived.json"
+        candidate = strict_json.loads(strict_json.dumps(waived))
+        candidate["status"] = "candidate"
+        candidate_path.write_text(strict_json.dumps(candidate), encoding="utf-8")
+        with self.assertRaises(gate.GateNotApprovedError):
+            gate.require_approved_gate(candidate_path)
+
     def test_approved_gate_rejects_missing_records_and_unsigned_records(self) -> None:
         fixture = self.make_gate_fixture()
         base = fixture["record"]

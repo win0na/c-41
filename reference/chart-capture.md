@@ -7,7 +7,8 @@ Adobe sample files or downloaded chart images.
 ## Before capture
 
 1. Confirm the target is owned or licensed for reference use.
-2. Confirm the private gate record is approved and names the restricted store.
+2. Confirm the private gate record is approved or waived and names the
+   restricted store.
 3. Record the chart type, illumination, device, and capture software.
 4. Select camera or scanner settings that avoid clipped patches and visible
    sharpening.
@@ -36,5 +37,5 @@ Adobe sample files or downloaded chart images.
 6. Record the restricted store path, operator, permission reference, counsel
    rule version, and REA status report hash.
 
-Stop when the gate record is not approved, the store is not private, or the
-manifest cannot name every capture setting and hash.
+Stop when the gate record is neither approved nor waived, the store is not
+private, or the manifest cannot name every capture setting and hash.
