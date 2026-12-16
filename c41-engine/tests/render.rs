@@ -654,3 +654,24 @@ fn reference_dng_profile_maps_neutral_and_color_patches() {
             .all(|&channel| (channel - 1.0).abs() < 1.0e-4)
     );
 }
+
+#[test]
+fn reference_vibrance_saturation_preserves_neutral_and_changes_color() {
+    use c41_engine::pipeline::apply_reference_vibrance_saturation;
+    let neutral = [[0.5f32, 0.5, 0.5], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]];
+    for saturation in [-50.0, 50.0] {
+        let mut image = linear_image(3, 1, neutral.to_vec(), Metadata::default());
+        apply_reference_vibrance_saturation(&mut image, 30.0, saturation);
+        for pixel in &image.pixels {
+            assert!((pixel[0] - pixel[1]).abs() < 1.0e-5);
+            assert!((pixel[1] - pixel[2]).abs() < 1.0e-5);
+        }
+    }
+    let color = linear_image(1, 1, vec![[0.5, 0.2, 0.1]], Metadata::default());
+    let mut saturated = color.clone();
+    apply_reference_vibrance_saturation(&mut saturated, 0.0, 50.0);
+    assert_ne!(saturated.pixels[0], color.pixels[0]);
+    let mut repeated = color.clone();
+    apply_reference_vibrance_saturation(&mut repeated, 0.0, 50.0);
+    assert_eq!(saturated.pixels[0], repeated.pixels[0]);
+}

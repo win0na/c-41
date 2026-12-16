@@ -215,7 +215,7 @@ fn multiply(matrix: [[f64; 3]; 3], value: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-fn work_to_lab(work: [f64; 3]) -> [f64; 3] {
+pub(super) fn work_to_lab(work: [f64; 3]) -> [f64; 3] {
     let xyz = multiply(PRO, work);
     let epsilon = (6.0 / 29.0_f64).powi(3);
     let f = |value: f64| -> f64 {
@@ -231,7 +231,7 @@ fn work_to_lab(work: [f64; 3]) -> [f64; 3] {
     [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)]
 }
 
-fn lab_to_work(lab: [f64; 3]) -> [f64; 3] {
+pub(super) fn lab_to_work(lab: [f64; 3]) -> [f64; 3] {
     let fy = (lab[0] + 16.0) / 116.0;
     let fx = fy + lab[1] / 500.0;
     let fz = fy - lab[2] / 200.0;

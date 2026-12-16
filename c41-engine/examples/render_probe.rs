@@ -13,11 +13,11 @@
 //! Curve points are given on the 0..255 matrix scale and converted to 0..1.
 
 use c41_engine::color::NamedSpace;
-use c41_engine::pipeline::apply_reference_dng_profile;
 use c41_engine::pipeline::render::{
     InputDomain, decode_tiff_to_working, encode_linear_tiff, encode_reference_linear_tiff,
     render_global_develop,
 };
+use c41_engine::pipeline::{apply_reference_dng_profile, apply_reference_vibrance_saturation};
 use c41_engine::settings::{BitDepth, CurvePoint, DitherMode, ProcessVersion, RenderSettings};
 use c41_engine::tiff::{TiffDecodeOptions, TiffEncodeOptions};
 use std::env;
@@ -296,11 +296,24 @@ fn main() -> ExitCode {
         let mut image =
             decode_tiff_to_working(&bytes, &TiffDecodeOptions::default(), &input_domain_value)
                 .map_err(|error| format!("decode: {error}"))?;
-        if reference_prophoto && input_domain_value == InputDomain::LinearSrgbD65 {
+        let reference_dng = reference_prophoto && input_domain_value == InputDomain::LinearSrgbD65;
+        if reference_dng {
             apply_reference_dng_profile(&mut image);
         }
-        let rendered =
-            render_global_develop(&image, &settings).map_err(|error| format!("render: {error}"))?;
+        let mut engine_settings = settings.clone();
+        if reference_dng && (settings.color.vibrance != 0.0 || settings.color.saturation != 0.0) {
+            engine_settings.color.vibrance = 0.0;
+            engine_settings.color.saturation = 0.0;
+        }
+        let mut rendered = render_global_develop(&image, &engine_settings)
+            .map_err(|error| format!("render: {error}"))?;
+        if reference_dng {
+            apply_reference_vibrance_saturation(
+                &mut rendered.image,
+                settings.color.vibrance,
+                settings.color.saturation,
+            );
+        }
         let output_bytes = if reference_prophoto && space == NamedSpace::ProPhoto {
             encode_reference_linear_tiff(
                 &rendered.image,

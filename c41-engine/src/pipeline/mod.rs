@@ -1,10 +1,12 @@
 //! Stage order, tile scheduling, preview pyramid, cache keys, and analysis data.
 
 pub mod histogram;
+pub mod reference_adjustments;
 pub mod reference_dng_profile;
 pub mod reference_transfer;
 pub mod render;
 
+pub use reference_adjustments::apply_reference_vibrance_saturation;
 pub use reference_dng_profile::apply_reference_dng_profile;
 pub use reference_transfer::{encode_reference_prophoto, encode_reference_prophoto_channel};
 pub use render::{
