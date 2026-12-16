@@ -7,6 +7,7 @@
 //! metadata roundtrips.
 
 mod compression;
+mod jpeg;
 mod reader;
 mod tags;
 mod writer;

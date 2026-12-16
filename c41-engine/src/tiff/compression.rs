@@ -1,7 +1,7 @@
 //! Strip and tile compression codecs and horizontal predictors.
 
 use super::{ByteOrder, TiffCompression, TiffError};
-use fax::BitWriter;
+use fax::{BitReader, BitWriter};
 use std::convert::Infallible;
 use std::io::{Read, Write};
 
@@ -385,6 +385,9 @@ pub(crate) fn decode_fax_rows(
     } else {
         data
     };
+    if compression == TiffCompression::Ccitt1D {
+        return decode_ccitt1d_rows(slice, width_usize, rows_usize);
+    }
     let mut output = vec![0u8; total];
     match compression {
         TiffCompression::CcittGroup3 => {
@@ -466,6 +469,115 @@ pub(crate) fn decode_fax_rows(
     Ok(output)
 }
 
+struct SliceBitReader<'a> {
+    data: &'a [u8],
+    bit: usize,
+}
+
+impl<'a> SliceBitReader<'a> {
+    fn new(data: &'a [u8]) -> Self {
+        Self { data, bit: 0 }
+    }
+
+    fn align_byte(&mut self) {
+        self.bit = self.bit.saturating_add(7) & !7;
+    }
+}
+
+impl BitReader for SliceBitReader<'_> {
+    type Error = ();
+
+    fn peek(&self, bits: u8) -> Option<u16> {
+        let count = usize::from(bits);
+        if count > 16 {
+            return None;
+        }
+        let end = self.bit.checked_add(count)?;
+        if end > self.data.len().checked_mul(8)? {
+            return None;
+        }
+        let mut value = 0u16;
+        for position in self.bit..end {
+            let byte = self.data[position / 8];
+            let bit = (byte >> (7 - position % 8)) & 1;
+            value = (value << 1) | u16::from(bit);
+        }
+        Some(value)
+    }
+
+    fn consume(&mut self, bits: u8) -> Result<(), Self::Error> {
+        let end = self.bit.checked_add(usize::from(bits)).ok_or(())?;
+        if end > self.data.len().checked_mul(8).ok_or(())? {
+            return Err(());
+        }
+        self.bit = end;
+        Ok(())
+    }
+
+    fn bits_to_byte_boundary(&self) -> u8 {
+        ((8 - (self.bit % 8)) % 8) as u8
+    }
+}
+
+fn decode_ccitt1d_run(
+    reader: &mut SliceBitReader<'_>,
+    color: fax::Color,
+) -> Result<u32, TiffError> {
+    let mut total = 0u32;
+    loop {
+        let part = match color {
+            fax::Color::White => fax::maps::white::decode(reader),
+            fax::Color::Black => fax::maps::black::decode(reader),
+        }
+        .ok_or(TiffError::Compression("invalid CCITT 1D run code"))?;
+        let part = u32::from(part);
+        total = total
+            .checked_add(part)
+            .ok_or(TiffError::Compression("CCITT 1D run length overflow"))?;
+        if part < 64 {
+            return Ok(total);
+        }
+    }
+}
+
+fn decode_ccitt1d_rows(data: &[u8], width: usize, rows: usize) -> Result<Vec<u8>, TiffError> {
+    let total = width
+        .checked_mul(rows)
+        .ok_or(TiffError::Compression("CCITT 1D output size overflow"))?;
+    let mut output = vec![0u8; total];
+    let mut reader = SliceBitReader::new(data);
+    for row in 0..rows {
+        let mut x = 0usize;
+        let mut color = fax::Color::White;
+        while x < width {
+            let run = usize::try_from(decode_ccitt1d_run(&mut reader, color)?)
+                .map_err(|_| TiffError::Compression("CCITT 1D run length overflow"))?;
+            let end = x
+                .checked_add(run)
+                .ok_or(TiffError::Compression("CCITT 1D row position overflow"))?;
+            if end > width {
+                return Err(TiffError::Compression(
+                    "CCITT 1D run extends past the row width",
+                ));
+            }
+            let value = match color {
+                fax::Color::White => 255u8,
+                fax::Color::Black => 0u8,
+            };
+            for pixel in &mut output[row * width + x..row * width + end] {
+                *pixel = value;
+            }
+            x = end;
+            color = match color {
+                fax::Color::White => fax::Color::Black,
+                fax::Color::Black => fax::Color::White,
+            };
+        }
+        reader.align_byte();
+    }
+    Ok(output)
+}
+
 fn write_g3_run(
     writer: &mut fax::VecWriter,
     color: fax::Color,
@@ -532,6 +644,33 @@ pub(crate) fn encode_fax_image(
             let writer = encoder
                 .finish()
                 .map_err(|_| TiffError::Compression("Group 4 encoding failed"))?;
+            Ok(writer.finish())
+        }
+        TiffCompression::Ccitt1D => {
+            let mut writer = fax::VecWriter::new();
+            for row in 0..rows_usize {
+                let row_slice = &pixels[row * width_usize..(row + 1) * width_usize];
+                let mut current = fax::Color::White;
+                let mut run: u32 = 0;
+                for &value in row_slice {
+                    let color = if value >= 128 {
+                        fax::Color::White
+                    } else {
+                        fax::Color::Black
+                    };
+                    if color == current {
+                        run = run
+                            .checked_add(1)
+                            .ok_or(TiffError::Compression("CCITT 1D run overflow"))?;
+                    } else {
+                        write_g3_run(&mut writer, current, run)?;
+                        current = color;
+                        run = 1;
+                    }
+                }
+                write_g3_run(&mut writer, current, run)?;
+                writer.pad();
+            }
             Ok(writer.finish())
         }
         TiffCompression::CcittGroup3 => {

@@ -3,15 +3,17 @@
 use super::compression::{
     apply_horizontal_predictor, compress_bytes, encode_fax_image, swap_endian_samples,
 };
+use super::jpeg::encode_jpeg_tiff;
 use super::tags::{
     IfdEntry, TAG_BITS_PER_SAMPLE, TAG_COMPRESSION, TAG_EXIF_IFD, TAG_EXTRA_SAMPLES,
-    TAG_ICC_PROFILE, TAG_IMAGE_LENGTH, TAG_IMAGE_WIDTH, TAG_ORIENTATION, TAG_PHOTOMETRIC,
-    TAG_PLANAR_CONFIGURATION, TAG_PREDICTOR, TAG_RESOLUTION_UNIT, TAG_ROWS_PER_STRIP,
-    TAG_SAMPLE_FORMAT, TAG_SAMPLES_PER_PIXEL, TAG_STRIP_BYTE_COUNTS, TAG_STRIP_OFFSETS,
-    TAG_T4_OPTIONS, TAG_T6_OPTIONS, TAG_TILE_BYTE_COUNTS, TAG_TILE_LENGTH, TAG_TILE_OFFSETS,
-    TAG_TILE_WIDTH, TAG_X_RESOLUTION, TAG_XMP, TAG_Y_RESOLUTION, TYPE_BYTE, TYPE_IFD8,
-    TYPE_UNDEFINED, collect_ifd_offsets, is_reserved_tag, lookup_u64_scalar, parse_header,
-    parse_ifd_at, serialize_ifd_at,
+    TAG_ICC_PROFILE, TAG_IMAGE_LENGTH, TAG_IMAGE_WIDTH, TAG_JPEG_INTERCHANGE_FORMAT,
+    TAG_JPEG_INTERCHANGE_FORMAT_LENGTH, TAG_ORIENTATION, TAG_PHOTOMETRIC, TAG_PLANAR_CONFIGURATION,
+    TAG_PREDICTOR, TAG_RESOLUTION_UNIT, TAG_ROWS_PER_STRIP, TAG_SAMPLE_FORMAT,
+    TAG_SAMPLES_PER_PIXEL, TAG_STRIP_BYTE_COUNTS, TAG_STRIP_OFFSETS, TAG_T4_OPTIONS,
+    TAG_T6_OPTIONS, TAG_TILE_BYTE_COUNTS, TAG_TILE_LENGTH, TAG_TILE_OFFSETS, TAG_TILE_WIDTH,
+    TAG_X_RESOLUTION, TAG_XMP, TAG_Y_RESOLUTION, TYPE_BYTE, TYPE_IFD8, TYPE_UNDEFINED,
+    collect_ifd_offsets, is_reserved_tag, lookup_u64_scalar, parse_header, parse_ifd_at,
+    serialize_ifd_at,
 };
 use super::{
     ByteOrder, MAX_PAGES, PlanarConfig, Predictor, TiffCompression, TiffEncodeOptions, TiffError,
@@ -160,6 +162,7 @@ struct PreparedPage {
     offsets_tag: u16,
     byte_counts_tag: u16,
     exif_entries: Option<BTreeMap<u16, IfdEntry>>,
+    jpeg_interchange: bool,
 }
 
 impl PreparedPage {
@@ -179,6 +182,38 @@ impl PreparedPage {
             self.byte_counts_tag,
             integer_array_entry(self.byte_counts_tag, byte_counts, bigtiff, "byte count")?,
         );
+        if self.jpeg_interchange {
+            let (&offset, &length) =
+                offsets
+                    .first()
+                    .zip(byte_counts.first())
+                    .ok_or(TiffError::InvalidOptions(
+                        "old-style JPEG requires one exchange stream",
+                    ))?;
+            if offsets.len() != 1 || byte_counts.len() != 1 {
+                return Err(TiffError::InvalidOptions(
+                    "old-style JPEG requires one exchange stream",
+                ));
+            }
+            entries.insert(
+                TAG_JPEG_INTERCHANGE_FORMAT,
+                integer_array_entry(
+                    TAG_JPEG_INTERCHANGE_FORMAT,
+                    &[offset],
+                    bigtiff,
+                    "JPEG interchange offset",
+                )?,
+            );
+            entries.insert(
+                TAG_JPEG_INTERCHANGE_FORMAT_LENGTH,
+                integer_array_entry(
+                    TAG_JPEG_INTERCHANGE_FORMAT_LENGTH,
+                    &[length],
+                    bigtiff,
+                    "JPEG interchange length",
+                )?,
+            );
+        }
         if let Some(offset) = exif_offset {
             let entry = if bigtiff {
                 IfdEntry {
@@ -399,50 +434,65 @@ fn prepare_page(frame: &Frame, options: &TiffEncodeOptions) -> Result<PreparedPa
     let limits = MemoryLimits::default();
     frame.validate(&limits)?;
     let compression = options.compression;
-    if matches!(
+    let jpeg = matches!(
         compression,
         TiffCompression::Jpeg | TiffCompression::OldJpeg
-    ) {
-        return Err(TiffError::Unsupported("JPEG TIFF encoding"));
-    }
-    if compression == TiffCompression::Ccitt1D {
-        return Err(TiffError::Unsupported("CCITT 1D encoding"));
+    );
+    if jpeg {
+        if frame.sample_type != SampleType::U8
+            || !matches!(frame.channels, Channels::Gray | Channels::Rgb)
+        {
+            return Err(TiffError::Unsupported(
+                "JPEG TIFF data requires 8-bit grayscale or RGB samples",
+            ));
+        }
+        if options.planar == PlanarConfig::Planar {
+            return Err(TiffError::Unsupported("planar JPEG TIFF data"));
+        }
+        if options.predictor == Predictor::Horizontal {
+            return Err(TiffError::Unsupported("predictor with JPEG compression"));
+        }
     }
     let ccitt = matches!(
         compression,
-        TiffCompression::CcittGroup3 | TiffCompression::CcittGroup4
+        TiffCompression::Ccitt1D | TiffCompression::CcittGroup3 | TiffCompression::CcittGroup4
     );
     if options.predictor == Predictor::Horizontal && ccitt {
         return Err(TiffError::Unsupported("predictor with CCITT compression"));
     }
-    let (tiled, tile_width, tile_length, rows_per_strip) = match options.layout {
-        TiffLayout::Strips { rows_per_strip } => {
-            if rows_per_strip == 0 {
-                return Err(TiffError::InvalidOptions("rows per strip must be nonzero"));
+    let (tiled, tile_width, tile_length, rows_per_strip) =
+        if compression == TiffCompression::OldJpeg {
+            (false, 0u32, 0u32, frame.height)
+        } else {
+            match options.layout {
+                TiffLayout::Strips { rows_per_strip } => {
+                    if rows_per_strip == 0 {
+                        return Err(TiffError::InvalidOptions("rows per strip must be nonzero"));
+                    }
+                    (false, 0u32, 0u32, rows_per_strip)
+                }
+                TiffLayout::Tiles { width, height } => {
+                    if width == 0 || height == 0 {
+                        return Err(TiffError::InvalidOptions("tile dimensions must be nonzero"));
+                    }
+                    if width > MAX_DIMENSION {
+                        return Err(TiffError::LimitExceeded {
+                            what: "tile width",
+                            value: width as usize,
+                            limit: MAX_DIMENSION as usize,
+                        });
+                    }
+                    if height > MAX_DIMENSION {
+                        return Err(TiffError::LimitExceeded {
+                            what: "tile height",
+                            value: height as usize,
+                            limit: MAX_DIMENSION as usize,
+                        });
+                    }
+                    (true, width, height, 0u32)
+                }
             }
-            (false, 0u32, 0u32, rows_per_strip)
-        }
-        TiffLayout::Tiles { width, height } => {
-            if width == 0 || height == 0 {
-                return Err(TiffError::InvalidOptions("tile dimensions must be nonzero"));
-            }
-            if width > MAX_DIMENSION {
-                return Err(TiffError::LimitExceeded {
-                    what: "tile width",
-                    value: width as usize,
-                    limit: MAX_DIMENSION as usize,
-                });
-            }
-            if height > MAX_DIMENSION {
-                return Err(TiffError::LimitExceeded {
-                    what: "tile height",
-                    value: height as usize,
-                    limit: MAX_DIMENSION as usize,
-                });
-            }
-            (true, width, height, 0u32)
-        }
-    };
+        };
     let samples_per_pixel = u16::try_from(frame.channels.count())
         .map_err(|_| TiffError::InvalidOptions("invalid channel count"))?;
     let sample_bytes = frame.sample_type.bytes();
@@ -467,6 +517,8 @@ fn prepare_page(frame: &Frame, options: &TiffEncodeOptions) -> Result<PreparedPa
     };
     let photometric = if ccitt {
         0u16
+    } else if jpeg && frame.channels == Channels::Rgb {
+        6u16
     } else if frame.channels == Channels::Gray {
         1u16
     } else {
@@ -749,28 +801,37 @@ fn prepare_page(frame: &Frame, options: &TiffEncodeOptions) -> Result<PreparedPa
                         destination.copy_from_slice(source);
                     }
                 }
-                swap_endian_samples(&mut tile, sample_bytes, options.byte_order)?;
-                if options.predictor == Predictor::Horizontal {
-                    let row_samples = if planar == PlanarConfig::Planar {
-                        tile_width_usize
-                    } else {
-                        tile_width_usize * spp_usize
-                    };
-                    let stride = if planar == PlanarConfig::Planar {
-                        1
-                    } else {
-                        spp_usize
-                    };
-                    apply_horizontal_predictor(
-                        &mut tile,
-                        tile_height_usize,
-                        row_samples,
-                        stride,
-                        sample_bytes,
-                        options.byte_order,
-                    )?;
+                if jpeg {
+                    blocks.push(encode_jpeg_tiff(
+                        &tile,
+                        tile_width,
+                        tile_length,
+                        frame.channels,
+                    )?);
+                } else {
+                    swap_endian_samples(&mut tile, sample_bytes, options.byte_order)?;
+                    if options.predictor == Predictor::Horizontal {
+                        let row_samples = if planar == PlanarConfig::Planar {
+                            tile_width_usize
+                        } else {
+                            tile_width_usize * spp_usize
+                        };
+                        let stride = if planar == PlanarConfig::Planar {
+                            1
+                        } else {
+                            spp_usize
+                        };
+                        apply_horizontal_predictor(
+                            &mut tile,
+                            tile_height_usize,
+                            row_samples,
+                            stride,
+                            sample_bytes,
+                            options.byte_order,
+                        )?;
+                    }
+                    blocks.push(compress_bytes(compression, &tile)?);
                 }
-                blocks.push(compress_bytes(compression, &tile)?);
             }
         }
     } else {
@@ -847,28 +908,38 @@ fn prepare_page(frame: &Frame, options: &TiffEncodeOptions) -> Result<PreparedPa
                     .checked_mul(row_bytes)
                     .ok_or(TiffError::InvalidOptions("strip size overflow"))?;
                 let mut buffer = slice_checked(&source_raw, data_start, length)?.to_vec();
-                swap_endian_samples(&mut buffer, sample_bytes, options.byte_order)?;
-                if options.predictor == Predictor::Horizontal {
-                    let row_samples = if planar == PlanarConfig::Planar {
-                        width
-                    } else {
-                        width * spp_usize
-                    };
-                    let stride = if planar == PlanarConfig::Planar {
-                        1
-                    } else {
-                        spp_usize
-                    };
-                    apply_horizontal_predictor(
-                        &mut buffer,
-                        rows,
-                        row_samples,
-                        stride,
-                        sample_bytes,
-                        options.byte_order,
-                    )?;
+                if jpeg {
+                    blocks.push(encode_jpeg_tiff(
+                        &buffer,
+                        frame.width,
+                        u32::try_from(rows)
+                            .map_err(|_| TiffError::InvalidOptions("strip row count overflow"))?,
+                        frame.channels,
+                    )?);
+                } else {
+                    swap_endian_samples(&mut buffer, sample_bytes, options.byte_order)?;
+                    if options.predictor == Predictor::Horizontal {
+                        let row_samples = if planar == PlanarConfig::Planar {
+                            width
+                        } else {
+                            width * spp_usize
+                        };
+                        let stride = if planar == PlanarConfig::Planar {
+                            1
+                        } else {
+                            spp_usize
+                        };
+                        apply_horizontal_predictor(
+                            &mut buffer,
+                            rows,
+                            row_samples,
+                            stride,
+                            sample_bytes,
+                            options.byte_order,
+                        )?;
+                    }
+                    blocks.push(compress_bytes(compression, &buffer)?);
                 }
-                blocks.push(compress_bytes(compression, &buffer)?);
             }
         }
     }
@@ -878,6 +949,7 @@ fn prepare_page(frame: &Frame, options: &TiffEncodeOptions) -> Result<PreparedPa
         offsets_tag,
         byte_counts_tag,
         exif_entries,
+        jpeg_interchange: compression == TiffCompression::OldJpeg,
     })
 }
 

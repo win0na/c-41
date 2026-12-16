@@ -1597,8 +1597,182 @@ fn jpeg_compressed_strip_decodes() {
 }
 
 #[test]
-fn jpeg_encode_is_rejected_cleanly() {
-    let frame = make_frame(
+fn ccitt_1d_bilevel_roundtrip() {
+    for tiled in [false, true] {
+        for bigtiff in [false, true] {
+            let options = TiffEncodeOptions {
+                compression: TiffCompression::Ccitt1D,
+                byte_order: if bigtiff {
+                    ByteOrder::Big
+                } else {
+                    ByteOrder::Little
+                },
+                bigtiff,
+                layout: if tiled {
+                    TiffLayout::Tiles {
+                        width: 16,
+                        height: 16,
+                    }
+                } else {
+                    TiffLayout::Strips { rows_per_strip: 7 }
+                },
+                ..TiffEncodeOptions::default()
+            };
+            let frame = bilevel_frame(37, 21);
+            assert_simple_roundtrip(&frame, &options);
+        }
+    }
+
+    // Two rows of Modified Huffman codes: white 4, black 4, white 8; then
+    // one all-white row of 16 pixels. Rows are independently byte aligned.
+    let stream = vec![0b1011_0111, 0b0011_0000, 0b1010_1000];
+    let tags = vec![
+        long_tag(256, 16),
+        long_tag(257, 3),
+        short_tag(258, 1),
+        short_tag(259, 2),
+        short_tag(262, 0),
+        TestTag {
+            tag: 273,
+            field_type: 4,
+            value: TestValue::Offsets(vec![0]),
+        },
+        short_tag(277, 1),
+        long_tag(278, 3),
+        TestTag {
+            tag: 279,
+            field_type: 4,
+            value: TestValue::Counts(vec![0]),
+        },
+        short_tag(284, 1),
+        short_tag(339, 1),
+    ];
+    // The third row is another white-16 run encoded in the next byte.
+    let stream = [stream.as_slice(), &[0b1010_1000][..]].concat();
+    let bytes = build_test_tiff(tags.clone(), vec![stream.clone()]);
+    let decoded = decode_tiff(&bytes, &default_decode_options()).unwrap();
+    let mut expected = vec![255u8; 4];
+    expected.extend(std::iter::repeat_n(0u8, 4));
+    expected.extend(std::iter::repeat_n(255u8, 8));
+    expected.extend(std::iter::repeat_n(255u8, 16));
+    expected.extend(std::iter::repeat_n(255u8, 16));
+    assert_eq!(decoded.frame.samples, Samples::U8(expected));
+
+    let reversed: Vec<u8> = stream.iter().map(|byte| byte.reverse_bits()).collect();
+    let mut reversed_tags = tags;
+    reversed_tags.push(short_tag(266, 2));
+    let bytes = build_test_tiff(reversed_tags, vec![reversed]);
+    let decoded = decode_tiff(&bytes, &default_decode_options()).unwrap();
+    let mut expected = vec![255u8; 4];
+    expected.extend(std::iter::repeat_n(0u8, 4));
+    expected.extend(std::iter::repeat_n(255u8, 8));
+    expected.extend(std::iter::repeat_n(255u8, 16));
+    expected.extend(std::iter::repeat_n(255u8, 16));
+    assert_eq!(decoded.frame.samples, Samples::U8(expected));
+
+    let rgb = make_frame(
+        4,
+        4,
+        Channels::Rgb,
+        SampleType::U8,
+        PixelLayout::Interleaved,
+        Metadata::default(),
+    );
+    let options = TiffEncodeOptions {
+        compression: TiffCompression::Ccitt1D,
+        ..TiffEncodeOptions::default()
+    };
+    assert!(matches!(
+        encode_tiff(&rgb, &options),
+        Err(TiffError::Unsupported(_))
+    ));
+}
+
+#[test]
+fn jpeg_and_old_jpeg_roundtrip_approximately() {
+    for compression in [TiffCompression::Jpeg, TiffCompression::OldJpeg] {
+        for channels in [Channels::Gray, Channels::Rgb] {
+            for (layout, bigtiff) in [
+                (TiffLayout::Strips { rows_per_strip: 5 }, false),
+                (
+                    TiffLayout::Tiles {
+                        width: 8,
+                        height: 8,
+                    },
+                    true,
+                ),
+            ] {
+                let width = 13u32;
+                let height = 11u32;
+                let count = width as usize * height as usize * channels.count();
+                let mut pixels = Vec::with_capacity(count);
+                for y in 0..height {
+                    for x in 0..width {
+                        let luma = ((x * 19 + y * 7 + 16) % 200) as u8 + 20;
+                        match channels {
+                            Channels::Gray => pixels.push(luma),
+                            Channels::Rgb => {
+                                pixels.push(luma);
+                                pixels.push(luma / 2 + 60);
+                                pixels.push(200 - luma / 3);
+                            }
+                            _ => unreachable!(),
+                        }
+                    }
+                }
+                let frame = Frame::new(
+                    width,
+                    height,
+                    channels,
+                    PixelLayout::Interleaved,
+                    Samples::U8(pixels),
+                    Metadata::default(),
+                )
+                .unwrap();
+                let options = TiffEncodeOptions {
+                    compression,
+                    layout,
+                    bigtiff,
+                    byte_order: if bigtiff {
+                        ByteOrder::Big
+                    } else {
+                        ByteOrder::Little
+                    },
+                    ..TiffEncodeOptions::default()
+                };
+                let bytes = encode_tiff(&frame, &options).unwrap();
+                if compression == TiffCompression::OldJpeg && !bigtiff {
+                    classic_entry_position(&bytes, 513);
+                    classic_entry_position(&bytes, 514);
+                }
+                let decoded = decode_tiff(&bytes, &default_decode_options()).unwrap();
+                assert_eq!(decoded.compression, compression);
+                assert_eq!(decoded.byte_order, options.byte_order);
+                assert_eq!(decoded.frame.width, width);
+                assert_eq!(decoded.frame.height, height);
+                assert_eq!(decoded.frame.channels, channels);
+                assert_eq!(decoded.frame.sample_type, SampleType::U8);
+                match (&frame.samples, &decoded.frame.samples) {
+                    (Samples::U8(expected), Samples::U8(actual)) => {
+                        assert_eq!(expected.len(), actual.len());
+                        let total_error: u32 = expected
+                            .iter()
+                            .zip(actual)
+                            .map(|(&left, &right)| u32::from(left.abs_diff(right)))
+                            .sum();
+                        let mean_error = total_error as f64 / expected.len() as f64;
+                        assert!(
+                            mean_error <= 6.0,
+                            "mean JPEG error {mean_error} for {compression:?} {channels:?}"
+                        );
+                    }
+                    _ => panic!("unexpected JPEG roundtrip sample type"),
+                }
+            }
+        }
+    }
+
+    let gray = make_frame(
         4,
         4,
         Channels::Gray,
@@ -1606,18 +1780,119 @@ fn jpeg_encode_is_rejected_cleanly() {
         PixelLayout::Interleaved,
         Metadata::default(),
     );
-    for compression in [
-        TiffCompression::Jpeg,
-        TiffCompression::OldJpeg,
-        TiffCompression::Ccitt1D,
-    ] {
-        let options = TiffEncodeOptions {
-            compression,
+    for options in [
+        TiffEncodeOptions {
+            compression: TiffCompression::Jpeg,
+            planar: PlanarConfig::Planar,
             ..TiffEncodeOptions::default()
-        };
+        },
+        TiffEncodeOptions {
+            compression: TiffCompression::Jpeg,
+            predictor: Predictor::Horizontal,
+            ..TiffEncodeOptions::default()
+        },
+        TiffEncodeOptions {
+            compression: TiffCompression::OldJpeg,
+            predictor: Predictor::Horizontal,
+            ..TiffEncodeOptions::default()
+        },
+    ] {
         assert!(matches!(
-            encode_tiff(&frame, &options),
+            encode_tiff(&gray, &options),
             Err(TiffError::Unsupported(_))
         ));
     }
+    let rgba = make_frame(
+        4,
+        4,
+        Channels::Rgba,
+        SampleType::U8,
+        PixelLayout::Interleaved,
+        Metadata::default(),
+    );
+    let options = TiffEncodeOptions {
+        compression: TiffCompression::Jpeg,
+        ..TiffEncodeOptions::default()
+    };
+    assert!(matches!(
+        encode_tiff(&rgba, &options),
+        Err(TiffError::Unsupported(_))
+    ));
+}
+
+#[test]
+fn jpeg_tables_and_old_style_interchange_decode() {
+    let gray_hex = concat!(
+        "ffd8ffdb004300",
+        "010101010101010101010101010101010101010101010101",
+        "010101010101010101010101010101010101010101010101",
+        "01010101010101010101010101010101",
+        "ffc0000b080008000801011100",
+        "ffc40014000100000000000000000000000000000000",
+        "ffc40014100100000000000000000000000000000000",
+        "ffda0008010100003f003f",
+        "ffd9"
+    );
+    let full = jpeg_fixture(gray_hex);
+    let sos = full
+        .windows(2)
+        .position(|pair| pair == [0xff, 0xda])
+        .expect("SOI fixture has SOS");
+    let mut tables_with_eoi = full[..sos].to_vec();
+    tables_with_eoi.extend_from_slice(&[0xff, 0xd9]);
+    let strip = full[sos..].to_vec();
+
+    let base_tags = |compression: u16, offsets: TestTag, counts: TestTag| {
+        vec![
+            long_tag(256, 8),
+            long_tag(257, 8),
+            short_tag(258, 8),
+            short_tag(259, compression),
+            short_tag(262, 1),
+            offsets,
+            short_tag(277, 1),
+            long_tag(278, 8),
+            counts,
+            short_tag(284, 1),
+            short_tag(339, 1),
+        ]
+    };
+    let strip_offsets = TestTag {
+        tag: 273,
+        field_type: 4,
+        value: TestValue::Offsets(vec![1]),
+    };
+    let strip_counts = TestTag {
+        tag: 279,
+        field_type: 4,
+        value: TestValue::Counts(vec![1]),
+    };
+
+    for tables in [tables_with_eoi.clone(), full[2..sos].to_vec()] {
+        let mut tags = base_tags(7, strip_offsets.clone(), strip_counts.clone());
+        tags.push(data_tag(347, 7, &tables));
+        let bytes = build_test_tiff(tags, vec![tables, strip.clone()]);
+        let decoded = decode_tiff(&bytes, &default_decode_options()).unwrap();
+        assert_eq!(decoded.compression, TiffCompression::Jpeg);
+        assert_eq!(decoded.frame.samples, Samples::U8(vec![128u8; 64]));
+    }
+
+    let mut old_tags = base_tags(
+        6,
+        TestTag {
+            tag: 513,
+            field_type: 4,
+            value: TestValue::Offsets(vec![0]),
+        },
+        TestTag {
+            tag: 514,
+            field_type: 4,
+            value: TestValue::Counts(vec![0]),
+        },
+    );
+    old_tags.retain(|tag| tag.tag != 273 && tag.tag != 279);
+    let bytes = build_test_tiff(old_tags, vec![full]);
+    let decoded = decode_tiff(&bytes, &default_decode_options()).unwrap();
+    assert_eq!(decoded.compression, TiffCompression::OldJpeg);
+    assert_eq!(decoded.frame.samples, Samples::U8(vec![128u8; 64]));
 }

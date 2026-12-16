@@ -5,7 +5,8 @@ use super::compression::{
 };
 use super::tags::{
     Header, IfdEntry, TAG_BITS_PER_SAMPLE, TAG_COMPRESSION, TAG_EXIF_IFD, TAG_EXTRA_SAMPLES,
-    TAG_FILL_ORDER, TAG_ICC_PROFILE, TAG_IMAGE_LENGTH, TAG_IMAGE_WIDTH, TAG_JPEG_TABLES,
+    TAG_FILL_ORDER, TAG_ICC_PROFILE, TAG_IMAGE_LENGTH, TAG_IMAGE_WIDTH,
+    TAG_JPEG_INTERCHANGE_FORMAT, TAG_JPEG_INTERCHANGE_FORMAT_LENGTH, TAG_JPEG_TABLES,
     TAG_ORIENTATION, TAG_PHOTOMETRIC, TAG_PLANAR_CONFIGURATION, TAG_PREDICTOR, TAG_ROWS_PER_STRIP,
     TAG_SAMPLE_FORMAT, TAG_SAMPLES_PER_PIXEL, TAG_STRIP_BYTE_COUNTS, TAG_STRIP_OFFSETS,
     TAG_T4_OPTIONS, TAG_T6_OPTIONS, TAG_TILE_BYTE_COUNTS, TAG_TILE_LENGTH, TAG_TILE_OFFSETS,
@@ -306,7 +307,7 @@ fn parse_page_spec(entries: &BTreeMap<u16, IfdEntry>) -> Result<PageSpec, TiffEr
     }
     if matches!(
         compression,
-        TiffCompression::CcittGroup3 | TiffCompression::CcittGroup4
+        TiffCompression::Ccitt1D | TiffCompression::CcittGroup3 | TiffCompression::CcittGroup4
     ) {
         if bits != 1 || format != 1 || samples_per_pixel != 1 || low_bits != Some(1) {
             return Err(TiffError::Unsupported(
@@ -317,21 +318,10 @@ fn parse_page_spec(entries: &BTreeMap<u16, IfdEntry>) -> Result<PageSpec, TiffEr
             return Err(TiffError::Unsupported("predictor with CCITT compression"));
         }
     }
-    if compression == TiffCompression::Ccitt1D {
-        return Err(TiffError::Unsupported("CCITT 1D compression"));
-    }
-    if predictor == Predictor::Horizontal {
-        if low_bits.is_some() {
-            return Err(TiffError::Unsupported(
-                "horizontal predictor requires at least 8-bit samples",
-            ));
-        }
-        if matches!(
-            compression,
-            TiffCompression::Ccitt1D | TiffCompression::CcittGroup3
-        ) {
-            return Err(TiffError::Unsupported("predictor with CCITT compression"));
-        }
+    if predictor == Predictor::Horizontal && low_bits.is_some() {
+        return Err(TiffError::Unsupported(
+            "horizontal predictor requires at least 8-bit samples",
+        ));
     }
     Ok(PageSpec {
         width,
@@ -388,6 +378,24 @@ fn parse_layout(
     entries: &BTreeMap<u16, IfdEntry>,
     spec: &PageSpec,
 ) -> Result<(PageLayout, bool), TiffError> {
+    if spec.compression == TiffCompression::OldJpeg
+        && (entries.contains_key(&TAG_JPEG_INTERCHANGE_FORMAT)
+            || entries.contains_key(&TAG_JPEG_INTERCHANGE_FORMAT_LENGTH))
+    {
+        let offset = lookup_u64_scalar(entries, TAG_JPEG_INTERCHANGE_FORMAT)?
+            .ok_or(TiffError::MissingTag(TAG_JPEG_INTERCHANGE_FORMAT))?;
+        let length = lookup_u64_scalar(entries, TAG_JPEG_INTERCHANGE_FORMAT_LENGTH)?
+            .ok_or(TiffError::MissingTag(TAG_JPEG_INTERCHANGE_FORMAT_LENGTH))?;
+        let ranges = validate_ranges(bytes_len, header, &[offset], &[length])?;
+        return Ok((
+            PageLayout::Strips {
+                rows_per_strip: u64::from(spec.height),
+                strips_per_plane: 1,
+                ranges,
+            },
+            false,
+        ));
+    }
     let has_tile_tags = entries.contains_key(&TAG_TILE_WIDTH)
         || entries.contains_key(&TAG_TILE_LENGTH)
         || entries.contains_key(&TAG_TILE_OFFSETS)
@@ -591,15 +599,14 @@ impl UnitDecoder<'_> {
             TiffCompression::Jpeg | TiffCompression::OldJpeg => {
                 self.decode_jpeg_unit(input, unit, output)
             }
-            TiffCompression::CcittGroup3 | TiffCompression::CcittGroup4 => {
-                self.decode_fax_unit(input, unit, output)
-            }
+            TiffCompression::Ccitt1D
+            | TiffCompression::CcittGroup3
+            | TiffCompression::CcittGroup4 => self.decode_fax_unit(input, unit, output),
             TiffCompression::None
             | TiffCompression::PackBits
             | TiffCompression::Lzw
             | TiffCompression::Deflate
             | TiffCompression::AdobeDeflate => self.decode_raster_unit(input, unit, output),
-            TiffCompression::Ccitt1D => Err(TiffError::Unsupported("CCITT 1D compression")),
         }
     }
 
@@ -807,19 +814,8 @@ impl UnitDecoder<'_> {
         unit: &UnitGeometry,
         output: &mut [u8],
     ) -> Result<(), TiffError> {
-        let mut combined = Vec::new();
-        let jpeg_bytes: &[u8] = if !input.starts_with(&[0xFF, 0xD8]) {
-            if let Some(tables) = self.jpeg_tables {
-                combined.reserve(tables.len() + input.len());
-                combined.extend_from_slice(tables);
-                combined.extend_from_slice(input);
-                &combined
-            } else {
-                input
-            }
-        } else {
-            input
-        };
+        let combined = assemble_jpeg(self.jpeg_tables, input);
+        let jpeg_bytes = combined.as_slice();
         let wants_gray = self.spec.channels == Channels::Gray;
         let colorspace = if wants_gray {
             ColorSpace::Luma
@@ -878,6 +874,26 @@ impl UnitDecoder<'_> {
         }
         Ok(())
     }
+}
+
+fn assemble_jpeg(tables: Option<&[u8]>, input: &[u8]) -> Vec<u8> {
+    if input.starts_with(&[0xFF, 0xD8]) {
+        return input.to_vec();
+    }
+    let Some(tables) = tables else {
+        return input.to_vec();
+    };
+    let mut table_end = tables.len();
+    if table_end >= 2 && tables[table_end - 2] == 0xFF && tables[table_end - 1] == 0xD9 {
+        table_end -= 2;
+    }
+    let mut combined = Vec::with_capacity(tables.len() + input.len() + 2);
+    if !tables.starts_with(&[0xFF, 0xD8]) {
+        combined.extend_from_slice(&[0xFF, 0xD8]);
+    }
+    combined.extend_from_slice(&tables[..table_end]);
+    combined.extend_from_slice(input);
+    combined
 }
 
 fn canonical_le_to_samples(raw: &[u8], sample_type: SampleType) -> Result<Samples, TiffError> {
