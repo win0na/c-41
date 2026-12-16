@@ -1,6 +1,14 @@
 //! Stage order, tile scheduling, preview pyramid, cache keys, and analysis data.
 
 pub mod histogram;
+pub mod render;
+
+pub use render::{
+    GLOBAL_DEVELOP_STAGES, InputDomain, RenderError, RenderResult, StageTrace,
+    decode_tiff_to_working, encode_encoded_tiff_default, encode_linear_tiff, encode_working_tiff16,
+    frame_to_linear_image, linear_image_to_encoded_frame, render_cache_key, render_global_develop,
+    render_global_develop_with_backend,
+};
 
 pub use histogram::{ClippingData, Histogram};
 

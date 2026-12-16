@@ -4,7 +4,9 @@ use super::{
     BackendCapabilities, BackendError, BufferFormat, BufferHandle, BufferSpec, ComputeBackend,
     PassDescriptor, PassKind, PassScope, SubmissionHandle, SubmissionStatus,
 };
-use crate::frame::PixelRect;
+use crate::color_ops;
+use crate::frame::{LinearImage, Metadata, PixelRect};
+use crate::settings::{LevelsSettings, ToneSettings};
 use crate::tone;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -55,7 +57,14 @@ impl CpuBackend {
     fn capabilities_value() -> BackendCapabilities {
         BackendCapabilities {
             name: "cpu-reference".to_string(),
-            supported: vec![PassKind::BaseTone],
+            supported: vec![
+                PassKind::WhiteBalance,
+                PassKind::BaseTone,
+                PassKind::Curves,
+                PassKind::ColorOperations,
+                PassKind::ColorMixer,
+                PassKind::BlackAndWhiteMixer,
+            ],
             max_tile_bytes: CPU_MAX_TILE_BYTES,
             deterministic: true,
         }
@@ -180,7 +189,14 @@ impl ComputeBackend for CpuBackend {
         }
 
         let result = match pass.kind {
-            PassKind::BaseTone => execute_base_tone(&mut state, &pass, &input_spec, &output_spec),
+            PassKind::WhiteBalance
+            | PassKind::BaseTone
+            | PassKind::Curves
+            | PassKind::ColorOperations
+            | PassKind::ColorMixer
+            | PassKind::BlackAndWhiteMixer => {
+                execute_development_pass(&mut state, &pass, &input_spec, &output_spec, pass.kind)
+            }
             kind => Err(BackendError::UnsupportedPass(kind)),
         };
 
@@ -238,50 +254,188 @@ impl ComputeBackend for CpuBackend {
     }
 }
 
-fn execute_base_tone(
+fn execute_development_pass(
     state: &mut State,
     pass: &PassDescriptor,
     input_spec: &BufferSpec,
     output_spec: &BufferSpec,
+    kind: PassKind,
 ) -> Result<(), BackendError> {
     let primary = pass.inputs[0];
+    if pass.inputs.len() != 1 {
+        return Err(BackendError::InvalidDescriptor(
+            "development pass takes one input buffer".to_string(),
+        ));
+    }
+    if pass.tile != pass.input_region {
+        return Err(BackendError::InvalidDescriptor(
+            "global development pass requires an equal tile and input region".to_string(),
+        ));
+    }
     if input_spec.format != BufferFormat::RgbF32 {
         return Err(BackendError::InvalidDescriptor(format!(
-            "base tone needs rgb-f32 input, got {}",
+            "{} needs rgb-f32 input, got {}",
+            kind.name(),
             input_spec.format.name()
         )));
     }
     if output_spec.format != BufferFormat::RgbF32 {
         return Err(BackendError::InvalidDescriptor(format!(
-            "base tone needs rgb-f32 output, got {}",
+            "{} needs rgb-f32 output, got {}",
+            kind.name(),
             output_spec.format.name()
         )));
     }
-    if pass.inputs.len() != 1 {
-        return Err(BackendError::InvalidDescriptor(
-            "base tone takes one input buffer".to_string(),
-        ));
-    }
-    let input_len = state.buffers[&primary].data.len();
-    if input_len == 0 || !input_len.is_multiple_of(3) {
-        return Err(BackendError::Execution {
-            pass: PassKind::BaseTone,
-            message: "input buffer is not RGB".to_string(),
-        });
-    }
-    let exposure = pass.parameters.settings.tone.exposure;
-    let input = &state.buffers[&primary].data;
-    let mut output = Vec::with_capacity(input_len);
-    for pixel in input.as_chunks::<3>().0 {
-        let mapped = tone::apply_exposure_pixel([pixel[0], pixel[1], pixel[2]], exposure);
-        output.extend_from_slice(&mapped);
+    let expected_pixels = input_spec
+        .size
+        .area()
+        .ok_or_else(|| BackendError::InvalidDescriptor("input size overflows".to_string()))?;
+    let pixels = {
+        let input = &state.buffers[&primary].data;
+        if input.len() != expected_pixels.saturating_mul(3) {
+            return Err(BackendError::Execution {
+                pass: kind,
+                message: "input buffer is not an RGB tile".to_string(),
+            });
+        }
+        input
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|chunk| [chunk[0], chunk[1], chunk[2]])
+            .collect::<Vec<[f32; 3]>>()
+    };
+    let settings = &pass.parameters.settings;
+    let mapped = match kind {
+        PassKind::WhiteBalance => pixels
+            .into_iter()
+            .map(|pixel| color_ops::white_balance_pixel(pixel, &settings.white_balance))
+            .collect(),
+        PassKind::BaseTone => {
+            if tone_uses_only_exposure(&settings.tone) {
+                pixels
+                    .into_iter()
+                    .map(|pixel| tone::apply_exposure_pixel(pixel, settings.tone.exposure))
+                    .collect()
+            } else {
+                let image = LinearImage::new(
+                    input_spec.size.width,
+                    input_spec.size.height,
+                    pixels,
+                    Metadata::default(),
+                )
+                .map_err(|error| BackendError::Execution {
+                    pass: kind,
+                    message: error.to_string(),
+                })?;
+                tone::apply_base_tone_stage(&image, &settings.tone)
+                    .map_err(|error| BackendError::Execution {
+                        pass: kind,
+                        message: error.to_string(),
+                    })?
+                    .pixels
+            }
+        }
+        PassKind::Curves => {
+            let image = LinearImage::new(
+                input_spec.size.width,
+                input_spec.size.height,
+                pixels,
+                Metadata::default(),
+            )
+            .map_err(|error| BackendError::Execution {
+                pass: kind,
+                message: error.to_string(),
+            })?;
+            tone::try_apply_curves_stage(&image, &settings.curves)
+                .map_err(|error| BackendError::Execution {
+                    pass: kind,
+                    message: error.to_string(),
+                })?
+                .pixels
+        }
+        PassKind::ColorOperations => {
+            let image = LinearImage::new(
+                input_spec.size.width,
+                input_spec.size.height,
+                pixels,
+                Metadata::default(),
+            )
+            .map_err(|error| BackendError::Execution {
+                pass: kind,
+                message: error.to_string(),
+            })?;
+            color_ops::apply_color_operations(&image, &settings.color)
+                .map_err(|error| BackendError::Execution {
+                    pass: kind,
+                    message: error.to_string(),
+                })?
+                .pixels
+        }
+        PassKind::ColorMixer => {
+            let image = LinearImage::new(
+                input_spec.size.width,
+                input_spec.size.height,
+                pixels,
+                Metadata::default(),
+            )
+            .map_err(|error| BackendError::Execution {
+                pass: kind,
+                message: error.to_string(),
+            })?;
+            color_ops::apply_color_mixer(&image, &settings.color.mixer)
+                .map_err(|error| BackendError::Execution {
+                    pass: kind,
+                    message: error.to_string(),
+                })?
+                .pixels
+        }
+        PassKind::BlackAndWhiteMixer => {
+            let image = LinearImage::new(
+                input_spec.size.width,
+                input_spec.size.height,
+                pixels,
+                Metadata::default(),
+            )
+            .map_err(|error| BackendError::Execution {
+                pass: kind,
+                message: error.to_string(),
+            })?;
+            color_ops::apply_black_and_white_mixer(&image, &settings.color.black_and_white)
+                .map_err(|error| BackendError::Execution {
+                    pass: kind,
+                    message: error.to_string(),
+                })?
+                .pixels
+        }
+        _ => return Err(BackendError::UnsupportedPass(kind)),
+    };
+    let mut output = Vec::with_capacity(mapped.len() * 3);
+    for pixel in mapped {
+        output.extend_from_slice(&pixel);
     }
     if let Some(target) = state.buffers.get_mut(&pass.output) {
+        if target.data.len() != output.len() {
+            return Err(BackendError::InvalidDescriptor(
+                "output buffer size does not match the tile".to_string(),
+            ));
+        }
         target.data = output;
         Ok(())
     } else {
         Err(BackendError::InvalidBuffer(pass.output))
     }
+}
+
+fn tone_uses_only_exposure(tone: &ToneSettings) -> bool {
+    !tone.auto_tone
+        && tone.contrast == 0.0
+        && tone.highlights == 0.0
+        && tone.shadows == 0.0
+        && tone.whites == 0.0
+        && tone.blacks == 0.0
+        && tone.local_tone == 0.0
+        && tone.levels == LevelsSettings::default()
 }
 
 fn write_region(
