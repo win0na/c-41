@@ -675,3 +675,21 @@ fn reference_vibrance_saturation_preserves_neutral_and_changes_color() {
     apply_reference_vibrance_saturation(&mut repeated, 0.0, 50.0);
     assert_eq!(saturated.pixels[0], repeated.pixels[0]);
 }
+
+#[test]
+fn reference_white_balance_is_deterministic_and_shifts_neutral() {
+    use c41_engine::pipeline::apply_reference_white_balance;
+    let image = linear_image(1, 1, vec![[0.5, 0.5, 0.5]], Metadata::default());
+    let mut warm = image.clone();
+    apply_reference_white_balance(&mut warm, 7500.0, 0.0);
+    assert!(!(warm.pixels[0][0] - warm.pixels[0][1]).abs().lt(&1.0e-5));
+    let mut identity = image.clone();
+    apply_reference_white_balance(&mut identity, 0.0, 0.0);
+    assert_eq!(identity.pixels, image.pixels);
+    let mut repeat = image.clone();
+    apply_reference_white_balance(&mut repeat, 7500.0, 0.0);
+    assert_eq!(warm.pixels, repeat.pixels);
+    let mut incremental = image.clone();
+    apply_reference_white_balance(&mut incremental, 20.0, -10.0);
+    assert_ne!(incremental.pixels, image.pixels);
+}

@@ -17,7 +17,9 @@ use c41_engine::pipeline::render::{
     InputDomain, decode_tiff_to_working, encode_linear_tiff, encode_reference_linear_tiff,
     render_global_develop,
 };
-use c41_engine::pipeline::{apply_reference_dng_profile, apply_reference_vibrance_saturation};
+use c41_engine::pipeline::{
+    apply_reference_dng_profile, apply_reference_vibrance_saturation, apply_reference_white_balance,
+};
 use c41_engine::settings::{BitDepth, CurvePoint, DitherMode, ProcessVersion, RenderSettings};
 use c41_engine::tiff::{TiffDecodeOptions, TiffEncodeOptions};
 use std::env;
@@ -301,13 +303,24 @@ fn main() -> ExitCode {
             apply_reference_dng_profile(&mut image);
         }
         let mut engine_settings = settings.clone();
-        if reference_dng && (settings.color.vibrance != 0.0 || settings.color.saturation != 0.0) {
-            engine_settings.color.vibrance = 0.0;
-            engine_settings.color.saturation = 0.0;
+        if reference_dng {
+            if settings.color.vibrance != 0.0 || settings.color.saturation != 0.0 {
+                engine_settings.color.vibrance = 0.0;
+                engine_settings.color.saturation = 0.0;
+            }
+            if settings.white_balance.temperature != 0.0 || settings.white_balance.tint != 0.0 {
+                engine_settings.white_balance.temperature = 0.0;
+                engine_settings.white_balance.tint = 0.0;
+            }
         }
         let mut rendered = render_global_develop(&image, &engine_settings)
             .map_err(|error| format!("render: {error}"))?;
         if reference_dng {
+            apply_reference_white_balance(
+                &mut rendered.image,
+                settings.white_balance.temperature,
+                settings.white_balance.tint,
+            );
             apply_reference_vibrance_saturation(
                 &mut rendered.image,
                 settings.color.vibrance,
