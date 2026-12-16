@@ -18,7 +18,7 @@ use c41_engine::pipeline::render::{
     InputDomain, decode_tiff_to_working, encode_linear_tiff, encode_reference_linear_tiff,
     render_global_develop,
 };
-use c41_engine::settings::{BitDepth, CurvePoint, DitherMode, RenderSettings};
+use c41_engine::settings::{BitDepth, CurvePoint, DitherMode, ProcessVersion, RenderSettings};
 use c41_engine::tiff::{TiffDecodeOptions, TiffEncodeOptions};
 use std::env;
 use std::fs;
@@ -66,6 +66,7 @@ fn parse_points(value: &str, key: &str) -> Result<Vec<CurvePoint>, String> {
 
 fn apply_setting(settings: &mut RenderSettings, key: &str, value: &str) -> Result<(), String> {
     match key {
+        "process.version" => settings.process_version = ProcessVersion::parse(value),
         "tone.exposure" => settings.tone.exposure = parse_f32(value, key)?,
         "tone.contrast" => settings.tone.contrast = parse_f32(value, key)?,
         "tone.highlights" => settings.tone.highlights = parse_f32(value, key)?,
