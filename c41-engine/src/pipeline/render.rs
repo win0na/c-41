@@ -627,6 +627,69 @@ pub fn linear_image_to_encoded_frame(
     }
 }
 
+/// Converts a linear working image to a reference PV6 ProPhoto frame.
+///
+/// This applies the calibrated ProPhoto shadow-toe transfer for `q <= 2048` and
+/// pure gamma 1.8 above it. It is the encoding used when matching reference
+/// PV6 export renders in the ProPhoto working space.
+pub fn linear_image_to_reference_encoded_frame(
+    image: &LinearImage,
+    bit_depth: BitDepth,
+    dither: DitherMode,
+    embed_icc: bool,
+) -> Result<Frame, RenderError> {
+    image.validate(&crate::frame::MemoryLimits::default())?;
+    let mut metadata = image.metadata.clone();
+    metadata.orientation = 1;
+    if embed_icc {
+        metadata.icc_profile = Some(NamedSpace::ProPhoto.write_icc_profile());
+    }
+    let encoded: Vec<[f32; 3]> = image
+        .pixels
+        .iter()
+        .map(|pixel| super::reference_transfer::encode_reference_prophoto(*pixel))
+        .collect();
+    match bit_depth {
+        BitDepth::Eight => {
+            let samples = quantize_u8(&encoded, image.width, image.height, dither)?;
+            let values: Vec<u8> = samples.into_iter().flatten().collect();
+            Ok(Frame::new(
+                image.width,
+                image.height,
+                Channels::Rgb,
+                PixelLayout::Interleaved,
+                Samples::U8(values),
+                metadata,
+            )?)
+        }
+        BitDepth::Sixteen => {
+            let samples = quantize_u16(&encoded, image.width, image.height, dither)?;
+            let values: Vec<u16> = samples.into_iter().flatten().collect();
+            Ok(Frame::new(
+                image.width,
+                image.height,
+                Channels::Rgb,
+                PixelLayout::Interleaved,
+                Samples::U16(values),
+                metadata,
+            )?)
+        }
+        BitDepth::ThirtyTwo => Err(RenderError::UnsupportedSampleType),
+    }
+}
+
+/// Encodes a linear working image as a reference PV6 ProPhoto TIFF.
+pub fn encode_reference_linear_tiff(
+    image: &LinearImage,
+    bit_depth: BitDepth,
+    dither: DitherMode,
+    embed_icc: bool,
+    options: &TiffEncodeOptions,
+) -> Result<Vec<u8>, RenderError> {
+    let frame = linear_image_to_reference_encoded_frame(image, bit_depth, dither, embed_icc)?;
+    encode_tiff(&frame, options).map_err(RenderError::Tiff)
+}
+
 /// Converts a linear working image to an output space and encodes a TIFF file.
 pub fn encode_linear_tiff(
     image: &LinearImage,

@@ -610,3 +610,23 @@ fn linear_dng_probe_decodes_only_with_full_resolution_subfile_tag() {
         );
     }
 }
+
+#[test]
+fn reference_prophoto_transfer_matches_pv6_shadow_toe() {
+    use c41_engine::pipeline::render::linear_image_to_reference_encoded_frame;
+
+    let low_codes = [0.0f32, 5.0 / 65535.0, 21.0 / 65535.0, 64.0 / 65535.0, 0.5];
+    let pixels: Vec<[f32; 3]> = low_codes.iter().map(|v| [*v, *v, *v]).collect();
+    let image = linear_image(5, 1, pixels, Metadata::default());
+    let frame =
+        linear_image_to_reference_encoded_frame(&image, BitDepth::Sixteen, DitherMode::None, true)
+            .unwrap();
+    assert!(frame.metadata.icc_profile.is_some());
+    let samples = decode_u16_samples(&frame);
+    assert_eq!(
+        [samples[0], samples[3], samples[6], samples[9]],
+        [0, 149, 603, 1393]
+    );
+    let pure_mid = (65535.0f64 * 0.5f64.powf(1.0 / 1.8)).round() as u16;
+    assert!((i32::from(samples[12]) - i32::from(pure_mid)).abs() <= 1);
+}

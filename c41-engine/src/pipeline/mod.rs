@@ -1,13 +1,16 @@
 //! Stage order, tile scheduling, preview pyramid, cache keys, and analysis data.
 
 pub mod histogram;
+pub mod reference_transfer;
 pub mod render;
 
+pub use reference_transfer::{encode_reference_prophoto, encode_reference_prophoto_channel};
 pub use render::{
     GLOBAL_DEVELOP_STAGES, InputDomain, RenderError, RenderResult, StageTrace,
-    decode_tiff_to_working, encode_encoded_tiff_default, encode_linear_tiff, encode_working_tiff16,
-    frame_to_linear_image, linear_image_to_encoded_frame, render_cache_key, render_global_develop,
-    render_global_develop_with_backend,
+    decode_tiff_to_working, encode_encoded_tiff_default, encode_linear_tiff,
+    encode_reference_linear_tiff, encode_working_tiff16, frame_to_linear_image,
+    linear_image_to_encoded_frame, linear_image_to_reference_encoded_frame, render_cache_key,
+    render_global_develop, render_global_develop_with_backend,
 };
 
 pub use histogram::{ClippingData, Histogram};
