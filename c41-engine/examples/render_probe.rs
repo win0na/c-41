@@ -18,7 +18,7 @@ use c41_engine::pipeline::render::{
     render_global_develop,
 };
 use c41_engine::pipeline::{
-    apply_reference_black_and_white, apply_reference_dng_profile,
+    apply_reference_black_and_white, apply_reference_color_grading, apply_reference_dng_profile,
     apply_reference_vibrance_saturation, apply_reference_white_balance,
 };
 use c41_engine::settings::{BitDepth, CurvePoint, DitherMode, ProcessVersion, RenderSettings};
@@ -316,6 +316,8 @@ fn main() -> ExitCode {
             if settings.color.black_and_white.enabled {
                 engine_settings.color.black_and_white.enabled = false;
             }
+            engine_settings.color.color_grading = Default::default();
+            engine_settings.color.split_toning = Default::default();
         }
         let mut rendered = render_global_develop(&image, &engine_settings)
             .map_err(|error| format!("render: {error}"))?;
@@ -330,6 +332,7 @@ fn main() -> ExitCode {
                 settings.color.vibrance,
                 settings.color.saturation,
             );
+            apply_reference_color_grading(&mut rendered.image, &settings.color.color_grading);
             let bw = &settings.color.black_and_white;
             apply_reference_black_and_white(
                 &mut rendered.image,

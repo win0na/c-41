@@ -709,3 +709,27 @@ fn reference_black_and_white_conversion_and_mixer_are_deterministic() {
     apply_reference_black_and_white(&mut repeat, true, 100.0, 0.0, 0.0);
     assert_eq!(red.pixels, repeat.pixels);
 }
+
+#[test]
+fn reference_color_grading_changes_color_and_default_is_identity() {
+    use c41_engine::pipeline::apply_reference_color_grading;
+    use c41_engine::settings::ColorGrading;
+    let image = linear_image(1, 1, vec![[0.4, 0.3, 0.2]], Metadata::default());
+    let grading = ColorGrading::default();
+    let mut unchanged = image.clone();
+    apply_reference_color_grading(&mut unchanged, &grading);
+    assert_eq!(unchanged.pixels[0], image.pixels[0]);
+    let tinted = ColorGrading {
+        shadows: c41_engine::settings::HueSatLum {
+            saturation: 30.0,
+            ..grading.shadows
+        },
+        ..grading
+    };
+    let mut adjusted = image.clone();
+    apply_reference_color_grading(&mut adjusted, &tinted);
+    assert_ne!(adjusted.pixels[0], image.pixels[0]);
+    let mut repeat = image.clone();
+    apply_reference_color_grading(&mut repeat, &tinted);
+    assert_eq!(adjusted.pixels, repeat.pixels);
+}
