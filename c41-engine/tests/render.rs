@@ -693,3 +693,19 @@ fn reference_white_balance_is_deterministic_and_shifts_neutral() {
     apply_reference_white_balance(&mut incremental, 20.0, -10.0);
     assert_ne!(incremental.pixels, image.pixels);
 }
+
+#[test]
+fn reference_black_and_white_conversion_and_mixer_are_deterministic() {
+    use c41_engine::pipeline::apply_reference_black_and_white;
+    let image = linear_image(1, 1, vec![[0.6, 0.3, 0.1]], Metadata::default());
+    let mut converted = image.clone();
+    apply_reference_black_and_white(&mut converted, true, 0.0, 0.0, 0.0);
+    let pixel = converted.pixels[0];
+    assert!((pixel[0] - pixel[1]).abs() < 1.0e-6 && (pixel[1] - pixel[2]).abs() < 1.0e-6);
+    let mut red = image.clone();
+    apply_reference_black_and_white(&mut red, true, 100.0, 0.0, 0.0);
+    assert_ne!(red.pixels[0], converted.pixels[0]);
+    let mut repeat = image.clone();
+    apply_reference_black_and_white(&mut repeat, true, 100.0, 0.0, 0.0);
+    assert_eq!(red.pixels, repeat.pixels);
+}

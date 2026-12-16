@@ -18,7 +18,8 @@ use c41_engine::pipeline::render::{
     render_global_develop,
 };
 use c41_engine::pipeline::{
-    apply_reference_dng_profile, apply_reference_vibrance_saturation, apply_reference_white_balance,
+    apply_reference_black_and_white, apply_reference_dng_profile,
+    apply_reference_vibrance_saturation, apply_reference_white_balance,
 };
 use c41_engine::settings::{BitDepth, CurvePoint, DitherMode, ProcessVersion, RenderSettings};
 use c41_engine::tiff::{TiffDecodeOptions, TiffEncodeOptions};
@@ -312,6 +313,9 @@ fn main() -> ExitCode {
                 engine_settings.white_balance.temperature = 0.0;
                 engine_settings.white_balance.tint = 0.0;
             }
+            if settings.color.black_and_white.enabled {
+                engine_settings.color.black_and_white.enabled = false;
+            }
         }
         let mut rendered = render_global_develop(&image, &engine_settings)
             .map_err(|error| format!("render: {error}"))?;
@@ -325,6 +329,14 @@ fn main() -> ExitCode {
                 &mut rendered.image,
                 settings.color.vibrance,
                 settings.color.saturation,
+            );
+            let bw = &settings.color.black_and_white;
+            apply_reference_black_and_white(
+                &mut rendered.image,
+                bw.enabled,
+                bw.red,
+                bw.green,
+                bw.blue,
             );
         }
         let output_bytes = if reference_prophoto && space == NamedSpace::ProPhoto {
