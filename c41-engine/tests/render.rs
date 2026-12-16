@@ -733,3 +733,24 @@ fn reference_color_grading_changes_color_and_default_is_identity() {
     apply_reference_color_grading(&mut repeat, &tinted);
     assert_eq!(adjusted.pixels, repeat.pixels);
 }
+
+#[test]
+fn reference_color_mixer_changes_color_and_default_is_identity() {
+    use c41_engine::pipeline::apply_reference_color_mixer;
+    use c41_engine::settings::ColorMixer;
+    let image = linear_image(1, 1, vec![[0.6, 0.2, 0.1]], Metadata::default());
+    let mixer = ColorMixer::default();
+    let mut unchanged = image.clone();
+    apply_reference_color_mixer(&mut unchanged, &mixer);
+    assert_eq!(unchanged.pixels[0], image.pixels[0]);
+    let adjusted_mixer = ColorMixer {
+        red: c41_engine::settings::HslBand {
+            hue: 50.0,
+            ..mixer.red
+        },
+        ..mixer
+    };
+    let mut adjusted = image.clone();
+    apply_reference_color_mixer(&mut adjusted, &adjusted_mixer);
+    assert_ne!(adjusted.pixels[0], image.pixels[0]);
+}
