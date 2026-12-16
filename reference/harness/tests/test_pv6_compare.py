@@ -452,6 +452,20 @@ class ProbeManifestAndCliTests(unittest.TestCase):
         self.assertTrue(report["checks"]["aligned"]["applicable"])
         self.assertEqual(report["checks"]["aligned"]["luma_mean_abs"], 0.0)
 
+    def test_non_detail_probe_skips_aligned_check_even_with_images(self) -> None:
+        reference, source = self._probe_metrics("colorchecker24")
+        report = pv6_compare.compare_probe_metrics(
+            reference,
+            reference,
+            probe="colorchecker24",
+            color_space="sRGB",
+            reference_image=source,
+            candidate_image=source,
+        )
+        self.assertTrue(report["passed"])
+        self.assertFalse(report["checks"]["aligned"]["applicable"])
+        self.assertIn("detail and noise", report["checks"]["aligned"]["reason"])
+
     def test_cli_returns_zero_for_pass_and_one_for_fail(self) -> None:
         reference, _ = self._probe_metrics("colorchecker24")
         candidate = self._candidate("colorchecker24", "cli-candidate.tiff")

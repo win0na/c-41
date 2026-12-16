@@ -898,11 +898,7 @@ def compare_probe_metrics(
             skipped_reason="probe is not a hue or color probe with RGB samples",
         )
 
-    if (
-        (probe in DETAIL_NOISE_PROBES or reference_image is not None or candidate_image is not None)
-        and reference_image is not None
-        and candidate_image is not None
-    ):
+    if probe in DETAIL_NOISE_PROBES and reference_image is not None and candidate_image is not None:
         checks["aligned"] = compare_aligned_images(
             reference_image,
             candidate_image,
