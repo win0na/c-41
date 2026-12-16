@@ -9,6 +9,7 @@
 
 pub mod backend;
 pub mod color;
+pub mod color_ops;
 pub mod dust;
 pub mod effects;
 pub mod film;
