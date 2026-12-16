@@ -495,3 +495,118 @@ fn strong_mixer_ramp_dithers_at_16_and_8_bits_without_banding_blowup() {
         );
     }
 }
+
+fn minimal_dng_bytes(
+    width: u32,
+    height: u32,
+    pixels: &[u16],
+    new_subfile_type: Option<u32>,
+) -> Vec<u8> {
+    use std::collections::BTreeMap;
+    let mut tags: BTreeMap<u16, (u16, Vec<u8>)> = BTreeMap::new();
+    fn put_short(tags: &mut BTreeMap<u16, (u16, Vec<u8>)>, tag: u16, values: &[u16]) {
+        let mut raw = Vec::with_capacity(values.len() * 2);
+        for value in values {
+            raw.extend_from_slice(&value.to_le_bytes());
+        }
+        tags.insert(tag, (3, raw));
+    }
+    fn put_long(tags: &mut BTreeMap<u16, (u16, Vec<u8>)>, tag: u16, value: u32) {
+        tags.insert(tag, (4, value.to_le_bytes().to_vec()));
+    }
+    if let Some(value) = new_subfile_type {
+        put_long(&mut tags, 254, value);
+    }
+    put_long(&mut tags, 256, width);
+    put_long(&mut tags, 257, height);
+    put_short(&mut tags, 258, &[16, 16, 16]);
+    put_short(&mut tags, 259, &[1]);
+    put_short(&mut tags, 262, &[34892]);
+    put_long(&mut tags, 273, 0);
+    put_short(&mut tags, 277, &[3]);
+    put_long(&mut tags, 278, height);
+    put_short(&mut tags, 284, &[1]);
+    put_short(&mut tags, 339, &[1, 1, 1]);
+    let pixel_bytes: Vec<u8> = pixels
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    put_long(&mut tags, 279, pixel_bytes.len() as u32);
+
+    let count = tags.len() as u16;
+    let ifd_size = 2 + 12 * tags.len() + 4;
+    let mut extra_offset = 8 + ifd_size;
+    let mut extra = Vec::new();
+    let mut offsets = BTreeMap::new();
+    for (&tag, (_, raw)) in &tags {
+        if raw.len() > 4 {
+            if !extra_offset.is_multiple_of(2) {
+                extra.push(0);
+                extra_offset += 1;
+            }
+            offsets.insert(tag, extra_offset as u32);
+            extra.extend_from_slice(raw);
+            extra_offset += raw.len();
+        }
+    }
+    while !extra_offset.is_multiple_of(4) {
+        extra.push(0);
+        extra_offset += 1;
+    }
+    let pixel_offset = extra_offset as u32;
+    let mut out = Vec::new();
+    out.extend_from_slice(b"II");
+    out.extend_from_slice(&42u16.to_le_bytes());
+    out.extend_from_slice(&8u32.to_le_bytes());
+    out.extend_from_slice(&count.to_le_bytes());
+    for (&tag, (field_type, raw)) in &tags {
+        out.extend_from_slice(&tag.to_le_bytes());
+        out.extend_from_slice(&field_type.to_le_bytes());
+        let count: u32 = match field_type {
+            3 => (raw.len() / 2) as u32,
+            4 => (raw.len() / 4) as u32,
+            _ => raw.len() as u32,
+        };
+        out.extend_from_slice(&count.to_le_bytes());
+        if let Some(offset) = offsets.get(&tag) {
+            out.extend_from_slice(&offset.to_le_bytes());
+        } else if tag == 273 {
+            out.extend_from_slice(&pixel_offset.to_le_bytes());
+        } else {
+            let mut value = raw.clone();
+            value.resize(4, 0);
+            out.extend_from_slice(&value);
+        }
+    }
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&extra);
+    out.extend_from_slice(&pixel_bytes);
+    out
+}
+
+#[test]
+fn linear_dng_probe_decodes_only_with_full_resolution_subfile_tag() {
+    let samples = vec![0u16, 32768, 65535, 16384, 16384, 16384];
+    let bytes = minimal_dng_bytes(2, 1, &samples, Some(0));
+    let working = decode_tiff_to_working(
+        &bytes,
+        &TiffDecodeOptions::default(),
+        &InputDomain::LinearSrgbD65,
+    )
+    .unwrap();
+    assert_eq!((working.width, working.height), (2, 1));
+    let second = NamedSpace::Srgb.working_to_linear(working.pixels[1]);
+    assert!((second[0] - 0.25).abs() < 1.0e-5);
+
+    for missing in [None, Some(1)] {
+        let invalid = minimal_dng_bytes(2, 1, &samples, missing);
+        let error = decode_tiff(&invalid, &TiffDecodeOptions::default()).unwrap_err();
+        assert_eq!(
+            error,
+            TiffError::InvalidTag {
+                tag: 254,
+                reason: "LinearRaw DNG requires NewSubFileType 0",
+            }
+        );
+    }
+}

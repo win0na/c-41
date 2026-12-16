@@ -4,6 +4,7 @@ use super::{ByteOrder, MAX_IFD_ENTRIES, MAX_PAGES, TiffError};
 use crate::frame::MemoryLimits;
 use std::collections::{BTreeMap, HashSet};
 
+pub(crate) const TAG_NEW_SUBFILE_TYPE: u16 = 254;
 pub(crate) const TAG_IMAGE_WIDTH: u16 = 256;
 pub(crate) const TAG_IMAGE_LENGTH: u16 = 257;
 pub(crate) const TAG_BITS_PER_SAMPLE: u16 = 258;

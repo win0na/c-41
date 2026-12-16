@@ -7,12 +7,12 @@ use super::tags::{
     Header, IfdEntry, TAG_BITS_PER_SAMPLE, TAG_COMPRESSION, TAG_EXIF_IFD, TAG_EXTRA_SAMPLES,
     TAG_FILL_ORDER, TAG_ICC_PROFILE, TAG_IMAGE_LENGTH, TAG_IMAGE_WIDTH,
     TAG_JPEG_INTERCHANGE_FORMAT, TAG_JPEG_INTERCHANGE_FORMAT_LENGTH, TAG_JPEG_TABLES,
-    TAG_ORIENTATION, TAG_PHOTOMETRIC, TAG_PLANAR_CONFIGURATION, TAG_PREDICTOR, TAG_ROWS_PER_STRIP,
-    TAG_SAMPLE_FORMAT, TAG_SAMPLES_PER_PIXEL, TAG_STRIP_BYTE_COUNTS, TAG_STRIP_OFFSETS,
-    TAG_T4_OPTIONS, TAG_T6_OPTIONS, TAG_TILE_BYTE_COUNTS, TAG_TILE_LENGTH, TAG_TILE_OFFSETS,
-    TAG_TILE_WIDTH, TAG_XMP, collect_ifd_offsets, is_reserved_tag, lookup_raw_bytes,
-    lookup_u16_scalar, lookup_u16_vec, lookup_u32_scalar, lookup_u64_scalar, lookup_u64_vec,
-    parse_header, parse_ifd_at, serialize_ifd_at,
+    TAG_NEW_SUBFILE_TYPE, TAG_ORIENTATION, TAG_PHOTOMETRIC, TAG_PLANAR_CONFIGURATION,
+    TAG_PREDICTOR, TAG_ROWS_PER_STRIP, TAG_SAMPLE_FORMAT, TAG_SAMPLES_PER_PIXEL,
+    TAG_STRIP_BYTE_COUNTS, TAG_STRIP_OFFSETS, TAG_T4_OPTIONS, TAG_T6_OPTIONS, TAG_TILE_BYTE_COUNTS,
+    TAG_TILE_LENGTH, TAG_TILE_OFFSETS, TAG_TILE_WIDTH, TAG_XMP, collect_ifd_offsets,
+    is_reserved_tag, lookup_raw_bytes, lookup_u16_scalar, lookup_u16_vec, lookup_u32_scalar,
+    lookup_u64_scalar, lookup_u64_vec, parse_header, parse_ifd_at, serialize_ifd_at,
 };
 use super::{
     ByteOrder, DecodedTiff, PlanarConfig, Predictor, TiffCompression, TiffDecodeOptions, TiffError,
@@ -280,6 +280,20 @@ fn parse_page_spec(entries: &BTreeMap<u16, IfdEntry>) -> Result<PageSpec, TiffEr
                 Channels::Rgb
             } else {
                 return Err(TiffError::UnsupportedPhotometric(6));
+            }
+        }
+        34892 => {
+            // DNG LinearRaw pages carry raw RGB samples directly. Camera Raw
+            // requires the full-resolution IFD to set NewSubFileType=0.
+            if lookup_u64_scalar(entries, TAG_NEW_SUBFILE_TYPE)? != Some(0) {
+                return Err(TiffError::InvalidTag {
+                    tag: TAG_NEW_SUBFILE_TYPE,
+                    reason: "LinearRaw DNG requires NewSubFileType 0",
+                });
+            }
+            match samples_per_pixel {
+                3 => Channels::Rgb,
+                _ => return Err(TiffError::UnsupportedSamplesPerPixel(samples_per_pixel)),
             }
         }
         other => return Err(TiffError::UnsupportedPhotometric(other)),
