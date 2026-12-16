@@ -1821,6 +1821,72 @@ fn jpeg_and_old_jpeg_roundtrip_approximately() {
 }
 
 #[test]
+fn corrupt_input_sweeps_are_bounded() {
+    let frame = make_frame(
+        8,
+        8,
+        Channels::Gray,
+        SampleType::U8,
+        PixelLayout::Interleaved,
+        Metadata::default(),
+    );
+    let cases = [
+        encode_tiff(
+            &frame,
+            &TiffEncodeOptions {
+                compression: TiffCompression::Lzw,
+                layout: TiffLayout::Strips { rows_per_strip: 3 },
+                ..TiffEncodeOptions::default()
+            },
+        )
+        .unwrap(),
+        encode_tiff(
+            &frame,
+            &TiffEncodeOptions {
+                compression: TiffCompression::Lzw,
+                layout: TiffLayout::Tiles {
+                    width: 4,
+                    height: 4,
+                },
+                bigtiff: true,
+                byte_order: ByteOrder::Big,
+                ..TiffEncodeOptions::default()
+            },
+        )
+        .unwrap(),
+        encode_tiff_pages(
+            std::slice::from_ref(&frame),
+            &TiffEncodeOptions {
+                compression: TiffCompression::PackBits,
+                bigtiff: true,
+                ..TiffEncodeOptions::default()
+            },
+        )
+        .unwrap(),
+    ];
+    let options = default_decode_options();
+    for (case_index, bytes) in cases.iter().enumerate() {
+        for length in 0..bytes.len() {
+            let prefix = &bytes[..length];
+            assert!(
+                decode_tiff(prefix, &options).is_err(),
+                "decode accepted truncated case {case_index} at {length}/{}",
+                bytes.len()
+            );
+            let _ = tiff_page_count(prefix);
+        }
+        for index in 0..bytes.len() {
+            for mask in [0x01u8, 0x80, 0xff] {
+                let mut mutated = bytes.clone();
+                mutated[index] ^= mask;
+                let _ = decode_tiff(&mutated, &options);
+                let _ = tiff_page_count(&mutated);
+            }
+        }
+    }
+}
+
+#[test]
 fn jpeg_tables_and_old_style_interchange_decode() {
     let gray_hex = concat!(
         "ffd8ffdb004300",
