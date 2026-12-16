@@ -630,3 +630,27 @@ fn reference_prophoto_transfer_matches_pv6_shadow_toe() {
     let pure_mid = (65535.0f64 * 0.5f64.powf(1.0 / 1.8)).round() as u16;
     assert!((i32::from(samples[12]) - i32::from(pure_mid)).abs() <= 1);
 }
+
+#[test]
+fn reference_dng_profile_maps_neutral_and_color_patches() {
+    use c41_engine::pipeline::apply_reference_dng_profile;
+    let mut image = linear_image(
+        2,
+        1,
+        vec![[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]],
+        Metadata::default(),
+    );
+    apply_reference_dng_profile(&mut image);
+    assert_eq!(image.pixels[0], [0.0, 0.0, 0.0]);
+    let encoded = c41_engine::pipeline::encode_reference_prophoto(image.pixels[1]);
+    for channel in encoded {
+        assert!((channel * 65535.0).round() as u16 == 58039);
+    }
+    let mut white = linear_image(1, 1, vec![[1.0, 1.0, 1.0]], Metadata::default());
+    apply_reference_dng_profile(&mut white);
+    assert!(
+        white.pixels[0]
+            .iter()
+            .all(|&channel| (channel - 1.0).abs() < 1.0e-4)
+    );
+}

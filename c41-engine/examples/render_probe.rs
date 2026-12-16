@@ -13,6 +13,7 @@
 //! Curve points are given on the 0..255 matrix scale and converted to 0..1.
 
 use c41_engine::color::NamedSpace;
+use c41_engine::pipeline::apply_reference_dng_profile;
 use c41_engine::pipeline::render::{
     InputDomain, decode_tiff_to_working, encode_linear_tiff, encode_reference_linear_tiff,
     render_global_develop,
@@ -291,9 +292,12 @@ fn main() -> ExitCode {
     };
     let result = (|| -> Result<(), String> {
         let bytes = fs::read(&input).map_err(|error| format!("input: {error}"))?;
-        let image =
+        let mut image =
             decode_tiff_to_working(&bytes, &TiffDecodeOptions::default(), &input_domain_value)
                 .map_err(|error| format!("decode: {error}"))?;
+        if reference_prophoto && input_domain_value == InputDomain::LinearSrgbD65 {
+            apply_reference_dng_profile(&mut image);
+        }
         let rendered =
             render_global_develop(&image, &settings).map_err(|error| format!("render: {error}"))?;
         let output_bytes = if reference_prophoto && space == NamedSpace::ProPhoto {
