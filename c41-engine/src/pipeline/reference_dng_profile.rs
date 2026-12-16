@@ -178,7 +178,7 @@ const COEFF_B: [f64; COEFF_COUNT] = [
     -4.850815065865e+02,
 ];
 
-const NEUTRAL_CURVE: [(f32, f32); 14] = [
+const NEUTRAL_CURVE: [(f64, f64); 14] = [
     (0.0000000000, 0.0000000000),
     (0.0343327993, 0.0368659399),
     (0.0908369574, 0.1606512030),
@@ -254,7 +254,7 @@ fn lab_to_work(lab: [f64; 3]) -> [f64; 3] {
 }
 
 fn neutral_curve(value: f32) -> f64 {
-    let value = value.clamp(0.0, 1.0);
+    let value = f64::from(value.clamp(0.0, 1.0));
     if value <= 0.0 {
         return 0.0;
     }
@@ -262,8 +262,8 @@ fn neutral_curve(value: f32) -> f64 {
         let (x0, y0) = window[0];
         let (x1, y1) = window[1];
         if value <= x1 {
-            let fraction = f64::from((value - x0) / (x1 - x0));
-            return f64::from(y0) + fraction * f64::from(y1 - y0);
+            let fraction = (value - x0) / (x1 - x0);
+            return y0 + fraction * (y1 - y0);
         }
     }
     1.0
