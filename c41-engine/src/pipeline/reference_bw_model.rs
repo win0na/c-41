@@ -1,6 +1,7 @@
 //! Calibrated reference black and white conversion for LinearRaw DNG rows.
 
 use crate::frame::LinearImage;
+use crate::settings::BlackAndWhiteMixer;
 
 const FEATURES: usize = 35;
 
@@ -178,19 +179,13 @@ fn features(rgb: [f64; 3]) -> [f64; FEATURES] {
 }
 
 /// Applies calibrated reference monochrome conversion and mixer weights.
-pub fn apply_reference_black_and_white(
-    image: &mut LinearImage,
-    enabled: bool,
-    red: f32,
-    green: f32,
-    blue: f32,
-) {
-    if !enabled {
+pub fn apply_reference_black_and_white(image: &mut LinearImage, mixer: &BlackAndWhiteMixer) {
+    if !mixer.enabled {
         return;
     }
-    let red_weight = f64::from(red.clamp(-200.0, 200.0)) / 100.0;
-    let green_weight = f64::from(green.clamp(-200.0, 200.0)) / 100.0;
-    let blue_weight = f64::from(blue.clamp(-200.0, 200.0)) / 100.0;
+    let red_weight = f64::from(mixer.red.clamp(-200.0, 200.0)) / 100.0;
+    let green_weight = f64::from(mixer.green.clamp(-200.0, 200.0)) / 100.0;
+    let blue_weight = f64::from(mixer.blue.clamp(-200.0, 200.0)) / 100.0;
     for pixel in &mut image.pixels {
         let input = [
             f64::from(pixel[0]),

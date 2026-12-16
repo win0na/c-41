@@ -336,14 +336,7 @@ fn main() -> ExitCode {
             );
             apply_reference_color_grading(&mut rendered.image, &settings.color.color_grading);
             apply_reference_color_mixer(&mut rendered.image, &settings.color.mixer);
-            let bw = &settings.color.black_and_white;
-            apply_reference_black_and_white(
-                &mut rendered.image,
-                bw.enabled,
-                bw.red,
-                bw.green,
-                bw.blue,
-            );
+            apply_reference_black_and_white(&mut rendered.image, &settings.color.black_and_white);
         }
         let output_bytes = if reference_prophoto && space == NamedSpace::ProPhoto {
             encode_reference_linear_tiff(
