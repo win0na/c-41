@@ -885,3 +885,323 @@ fn presets_roundtrip_all_film_fields() {
     assert_eq!(source.neutral_picker, None);
     assert!(source.neutral);
 }
+
+#[test]
+fn uniform_fog_absorption_is_removed_with_the_base() {
+    let (width, height, border) = (60u32, 40u32, 0.1f32);
+    let clean = synthetic_scan(width, height, border, FilmPolarity::ColorNegative);
+    let fog_transmittance = [0.96f32, 0.92, 0.87];
+    let fogged: Vec<[f32; 3]> = clean
+        .iter()
+        .map(|pixel| {
+            [
+                pixel[0] * fog_transmittance[0],
+                pixel[1] * fog_transmittance[1],
+                pixel[2] * fog_transmittance[2],
+            ]
+        })
+        .collect();
+    let options = MeasureOptions {
+        border,
+        ..MeasureOptions::default()
+    };
+    let clean_measurement = measure_scan(&clean, width, height, &options).unwrap();
+    let fogged_measurement = measure_scan(&fogged, width, height, &options).unwrap();
+    for (channel, &fog) in fog_transmittance.iter().enumerate() {
+        almost_equal(
+            fogged_measurement.base[channel],
+            clean_measurement.base[channel] * fog,
+            1.0e-6,
+        );
+        assert!(
+            (fogged_measurement.density_range()[channel]
+                - clean_measurement.density_range()[channel])
+                .abs()
+                < 1.0e-3
+        );
+    }
+    let settings = FilmSettings {
+        border,
+        ..FilmSettings::default()
+    };
+    let clean_analysis = analyze(&clean_measurement, &settings, &clean, width, height).unwrap();
+    let fogged_analysis = analyze(&fogged_measurement, &settings, &fogged, width, height).unwrap();
+    let clean_converter = FilmConverter::new(clean_analysis);
+    let fogged_converter = FilmConverter::new(fogged_analysis);
+    for (clean_pixel, fogged_pixel) in clean.iter().zip(fogged.iter()) {
+        let clean_output = clean_converter.convert_pixel_exact(*clean_pixel);
+        let fogged_output = fogged_converter.convert_pixel_exact(*fogged_pixel);
+        for channel in 0..3 {
+            almost_equal(fogged_output[channel], clean_output[channel], 1.0e-3);
+        }
+    }
+}
+
+#[test]
+fn monochrome_negative_balances_per_channel_density_and_returns_gray() {
+    let analysis = FilmAnalysis {
+        polarity: FilmPolarity::MonochromeNegative,
+        base: [0.82, 0.76, 0.70],
+        black: [0.10, 0.07, 0.05],
+        neutral: true,
+    };
+    for target in [0.08f32, 0.30, 0.65, 0.95] {
+        let sample = [
+            analysis.base[0] / (1.0 + target * (analysis.base[0] / analysis.black[0] - 1.0)),
+            analysis.base[1] / (1.0 + target * (analysis.base[1] / analysis.black[1] - 1.0)),
+            analysis.base[2] / (1.0 + target * (analysis.base[2] / analysis.black[2] - 1.0)),
+        ];
+        let output = convert_sample_exact(&analysis, sample);
+        assert_eq!(output[0], output[1]);
+        assert_eq!(output[1], output[2]);
+        almost_equal(output[0], target, 1.0e-5);
+    }
+}
+
+const CHART_BASE: [f32; 3] = [0.90, 0.64, 0.34];
+const CHART_BLACK: [f32; 3] = [0.08, 0.035, 0.018];
+const APPROVED_CHART_TOLERANCE: f32 = 2.5e-3;
+const APPROVED_FILM_TOLERANCE: f32 = 6.0e-3;
+const CHART_PATCHES: [[f32; 3]; 16] = [
+    [0.04, 0.04, 0.04],
+    [0.10, 0.10, 0.10],
+    [0.25, 0.25, 0.25],
+    [0.50, 0.50, 0.50],
+    [0.75, 0.75, 0.75],
+    [0.92, 0.92, 0.92],
+    [0.80, 0.18, 0.14],
+    [0.15, 0.65, 0.20],
+    [0.12, 0.25, 0.80],
+    [0.80, 0.75, 0.12],
+    [0.75, 0.25, 0.72],
+    [0.12, 0.72, 0.76],
+    [0.38, 0.22, 0.12],
+    [0.55, 0.42, 0.30],
+    [0.66, 0.55, 0.45],
+    [1.00, 1.00, 1.00],
+];
+
+fn negative_sample_for(target: [f32; 3]) -> [f32; 3] {
+    let mut sample = [0.0f32; 3];
+    for channel in 0..3 {
+        let ratio = CHART_BASE[channel] / CHART_BLACK[channel] - 1.0;
+        sample[channel] = CHART_BASE[channel] / (1.0 + target[channel] * ratio);
+    }
+    sample
+}
+
+fn signed_noise(state: &mut u64) -> f32 {
+    let unit = next_random(state) as f32 / u32::MAX as f32;
+    unit * 2.0 - 1.0
+}
+
+fn synthetic_chart_scan(noise_amplitude: f32) -> Vec<[f32; 3]> {
+    let (width, height, border) = (96u32, 72u32, 0.1f32);
+    let bx = border_extent(width, border);
+    let by = border_extent(height, border);
+    let inner_width = width - bx * 2;
+    let inner_height = height - by * 2;
+    let columns = 4u32;
+    let rows = 4u32;
+    let mut state = 0x0c41_5ca1_e123_4567u64;
+    let mut pixels = Vec::with_capacity((width * height) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let on_border = x < bx || x >= width - bx || y < by || y >= height - by;
+            let mut sample = if on_border {
+                CHART_BASE
+            } else {
+                let column = (((x - bx) * columns) / inner_width).min(columns - 1);
+                let row = (((y - by) * rows) / inner_height).min(rows - 1);
+                negative_sample_for(CHART_PATCHES[(row * columns + column) as usize])
+            };
+            if noise_amplitude > 0.0 {
+                for channel in &mut sample {
+                    *channel *= 1.0 + noise_amplitude * signed_noise(&mut state);
+                }
+            }
+            pixels.push(sample);
+        }
+    }
+    pixels
+}
+
+fn chart_patch_center(index: usize) -> (usize, usize) {
+    let (width, height, border) = (96u32, 72u32, 0.1f32);
+    let bx = border_extent(width, border) as usize;
+    let by = border_extent(height, border) as usize;
+    let inner_width = width as usize - bx * 2;
+    let inner_height = height as usize - by * 2;
+    let cell_width = inner_width / 4;
+    let cell_height = inner_height / 4;
+    let column = index % 4;
+    let row = index / 4;
+    (
+        bx + column * cell_width + cell_width / 2,
+        by + row * cell_height + cell_height / 2,
+    )
+}
+
+#[test]
+fn synthetic_chart_and_film_samples_pass_approved_tolerances() {
+    for (noise, tolerance) in [
+        (0.0_f32, APPROVED_CHART_TOLERANCE),
+        (0.0015_f32, APPROVED_FILM_TOLERANCE),
+    ] {
+        let pixels = synthetic_chart_scan(noise);
+        let (width, height, border) = (96u32, 72u32, 0.1f32);
+        let measurement = measure_scan(
+            &pixels,
+            width,
+            height,
+            &MeasureOptions {
+                border,
+                ..MeasureOptions::default()
+            },
+        )
+        .unwrap();
+        let analysis = analyze(
+            &measurement,
+            &FilmSettings {
+                border,
+                ..FilmSettings::default()
+            },
+            &pixels,
+            width,
+            height,
+        )
+        .unwrap();
+        let converter = FilmConverter::new(analysis);
+        let tables = converter.build_tables().unwrap();
+        for (index, expected) in CHART_PATCHES.iter().enumerate() {
+            let (cx, cy) = chart_patch_center(index);
+            let mut exact_average = [0.0f32; 3];
+            let mut table_average = [0.0f32; 3];
+            let mut count = 0.0f32;
+            for dy in -1isize..=1 {
+                for dx in -1isize..=1 {
+                    let x = (cx as isize + dx) as usize;
+                    let y = (cy as isize + dy) as usize;
+                    let sample = pixels[y * width as usize + x];
+                    let exact = converter.convert_pixel_exact(sample);
+                    let table = tables.convert_pixel(sample);
+                    for channel in 0..3 {
+                        exact_average[channel] += exact[channel];
+                        table_average[channel] += table[channel];
+                    }
+                    count += 1.0;
+                }
+            }
+            for channel in 0..3 {
+                let exact_value = exact_average[channel] / count;
+                let table_value = table_average[channel] / count;
+                almost_equal(exact_value, expected[channel], tolerance);
+                almost_equal(table_value, expected[channel], tolerance);
+                almost_equal(exact_value, table_value, tolerance);
+            }
+        }
+    }
+}
+
+#[test]
+fn positive_synthetic_scan_across_density_ranges_passes_through() {
+    let (width, height, border) = (80u32, 60u32, 0.1f32);
+    let bx = border_extent(width, border);
+    let by = border_extent(height, border);
+    let inner_width = width - bx * 2;
+    let inner_height = height - by * 2;
+    let paper = [0.97, 0.95, 0.92];
+    let mut pixels = Vec::with_capacity((width * height) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let on_border = x < bx || x >= width - bx || y < by || y >= height - by;
+            if on_border {
+                pixels.push(paper);
+                continue;
+            }
+            let u = (x - bx) as f32 / (inner_width - 1) as f32;
+            let v = (y - by) as f32 / (inner_height - 1) as f32;
+            let density = 0.02 + 3.2 * u + 0.3 * v;
+            let transmittance = 10.0_f32.powf(-density);
+            pixels.push([
+                transmittance,
+                transmittance,
+                transmittance * (0.85 + 0.15 * paper[2]),
+            ]);
+        }
+    }
+    let measurement = measure_scan(
+        &pixels,
+        width,
+        height,
+        &MeasureOptions {
+            border,
+            ..MeasureOptions::default()
+        },
+    )
+    .unwrap();
+    assert!(measurement.density_range().iter().all(|value| *value > 0.0));
+    for neutral in [true, false] {
+        let settings = FilmSettings {
+            polarity: FilmPolarity::Positive,
+            border,
+            neutral,
+            ..FilmSettings::default()
+        };
+        let analysis = analyze(&measurement, &settings, &pixels, width, height).unwrap();
+        assert_eq!(analysis.polarity, FilmPolarity::Positive);
+        let converter = FilmConverter::new(analysis.clone());
+        let exact = converter.convert_scan_exact(&pixels);
+        assert_eq!(convert_scan_exact(&analysis, &pixels), exact);
+        for size in [64usize, DEFAULT_TABLE_SIZE] {
+            let tables = FilmConverter::with_table_size(analysis.clone(), size)
+                .unwrap()
+                .build_tables()
+                .unwrap();
+            let tabled = tables.convert_scan(&pixels);
+            for (input, (exact_pixel, table_pixel)) in
+                pixels.iter().zip(exact.iter().zip(tabled.iter()))
+            {
+                assert_eq!(exact_pixel, input);
+                assert_eq!(table_pixel, input);
+                assert!(table_pixel.iter().all(|value| value.is_finite()));
+            }
+        }
+    }
+}
+
+#[test]
+fn negative_density_sweep_keeps_exact_table_agreement_and_monotonicity() {
+    let analysis = FilmAnalysis {
+        polarity: FilmPolarity::ColorNegative,
+        base: [0.92, 0.68, 0.36],
+        black: [0.05, 0.025, 0.012],
+        neutral: true,
+    };
+    let converter = FilmConverter::new(analysis.clone());
+    let tables = converter.build_tables().unwrap();
+    let mut previous = [1.0f32; 3];
+    for step in 0..=256 {
+        let t = 1.0 - step as f32 / 256.0;
+        let sample = [
+            analysis.base[0] * t,
+            analysis.base[1] * t,
+            analysis.base[2] * t,
+        ];
+        let exact = converter.convert_pixel_exact(sample);
+        let table = tables.convert_pixel(sample);
+        for channel in 0..3 {
+            assert!(exact[channel].is_finite());
+            assert!((0.0..=1.0).contains(&exact[channel]));
+            assert!((0.0..=1.0).contains(&table[channel]));
+            assert!((exact[channel] - table[channel]).abs() < APPROVED_CHART_TOLERANCE);
+            if step > 0 {
+                assert!(
+                    exact[channel] + 1.0e-6 >= previous[channel],
+                    "output must rise as transmittance falls"
+                );
+            }
+            previous[channel] = exact[channel];
+        }
+    }
+}

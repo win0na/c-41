@@ -1,4 +1,13 @@
 //! Grain, vignette, glow, bloom, and halation.
+//!
+//! [`apply_effects`] runs glow, bloom, and halation first, then grain, then a
+//! post-crop vignette. Default settings are an exact identity. Grain is an
+//! additive deterministic layer; it never removes the scan's existing grain.
+//! With [`GrainSettings::preserve`] set, the additive amplitude is reduced where
+//! the input already carries strong high-frequency detail, so preserved scan
+//! grain stays dominant instead of being masked by synthetic grain. Vignette
+//! positive amounts darken corners and negative amounts lighten them. Every
+//! effect keeps metadata and rejects malformed frame buffers.
 
 use crate::frame::LinearImage;
 use crate::settings::effects::{EffectsSettings, GlowSettings, GrainSettings, VignetteSettings};
@@ -8,48 +17,106 @@ use std::fmt;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EffectError {
     EmptyImage,
+    DimensionMismatch,
 }
 
 impl fmt::Display for EffectError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyImage => formatter.write_str("image dimensions must be nonzero"),
+            Self::DimensionMismatch => {
+                formatter.write_str("pixel buffer length does not match image dimensions")
+            }
         }
     }
 }
 
 impl std::error::Error for EffectError {}
 
+fn validate_image(image: &LinearImage) -> Result<(), EffectError> {
+    if image.width == 0 || image.height == 0 {
+        return Err(EffectError::EmptyImage);
+    }
+    let expected = (image.width as usize)
+        .checked_mul(image.height as usize)
+        .ok_or(EffectError::DimensionMismatch)?;
+    if image.pixels.len() != expected {
+        return Err(EffectError::DimensionMismatch);
+    }
+    Ok(())
+}
+
+fn sanitize_range(value: f32, minimum: f32, maximum: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(minimum, maximum)
+    } else {
+        0.0
+    }
+}
+
 /// Applies glow, bloom, halation, grain, and vignette in that order.
 pub fn apply_effects(
     image: &LinearImage,
     settings: &EffectsSettings,
 ) -> Result<LinearImage, EffectError> {
-    if image.width == 0 || image.height == 0 {
-        return Err(EffectError::EmptyImage);
-    }
+    validate_image(image)?;
     let mut result = image.clone();
-    if settings.glow.glow > 0.0 || settings.glow.bloom > 0.0 || settings.glow.halation > 0.0 {
-        apply_glow(&mut result, &settings.glow)?;
+    let glow = sanitize_range(settings.glow.glow, 0.0, 100.0);
+    let bloom = sanitize_range(settings.glow.bloom, 0.0, 100.0);
+    let halation = sanitize_range(settings.glow.halation, 0.0, 100.0);
+    if glow > 0.0 || bloom > 0.0 || halation > 0.0 {
+        apply_glow(
+            &mut result,
+            &GlowSettings {
+                glow,
+                bloom,
+                halation,
+            },
+        )?;
     }
-    if settings.grain.enabled && settings.grain.amount > 0.0 {
+    if settings.grain.enabled && sanitize_range(settings.grain.amount, 0.0, 100.0) > 0.0 {
         apply_grain(&mut result, &settings.grain);
     }
-    if settings.vignette.amount.abs() > 0.0 {
+    if sanitize_range(settings.vignette.amount, -100.0, 100.0).abs() > 0.0 {
         apply_vignette(&mut result, &settings.vignette);
     }
     Ok(result)
 }
 
 /// Adds deterministic grain based on pixel coordinates and the settings.
+///
+/// When `settings.preserve` is true, high-frequency input variation reduces
+/// the added amplitude so the scan's existing grain remains dominant.
 pub fn apply_grain(image: &mut LinearImage, settings: &GrainSettings) {
-    if image.width == 0 || image.height == 0 || settings.amount <= 0.0 {
+    if validate_image(image).is_err() {
         return;
     }
-    let amount = (settings.amount / 100.0).clamp(0.0, 1.0) * 0.12;
-    let cell = 0.75 + (settings.size / 100.0).clamp(0.0, 1.0) * 4.0;
-    let roughness = (settings.roughness / 100.0).clamp(0.0, 1.0);
+    let raw_amount = sanitize_range(settings.amount, 0.0, 100.0);
+    if raw_amount <= 0.0 {
+        return;
+    }
+    let amount = raw_amount / 100.0 * 0.12;
+    let size = sanitize_range(settings.size, 0.0, 100.0);
+    let cell = 0.75 + size / 100.0 * 4.0;
+    let roughness = sanitize_range(settings.roughness, 0.0, 100.0) / 100.0;
     let seed = hash_settings(settings);
+    let existing_detail = if settings.preserve {
+        let blurred = box_blur_rgb(image, 1, 1);
+        Some(
+            image
+                .pixels
+                .iter()
+                .zip(blurred.iter())
+                .map(|(pixel, blurred_pixel)| {
+                    let original = luma(*pixel);
+                    let smooth = luma(*blurred_pixel);
+                    (original - smooth).abs()
+                })
+                .collect::<Vec<f32>>(),
+        )
+    } else {
+        None
+    };
     for y in 0..image.height {
         for x in 0..image.width {
             let gx = x as f32 / cell;
@@ -62,10 +129,13 @@ pub fn apply_grain(image: &mut LinearImage, settings: &GrainSettings) {
             );
             let noise = base * (1.0 - roughness * 0.5) + fine * roughness * 0.5;
             let index = y as usize * image.width as usize + x as usize;
+            let preserve_factor = match &existing_detail {
+                Some(detail) => 1.0 / (1.0 + 16.0 * detail[index].clamp(0.0, 1.0)),
+                None => 1.0,
+            };
             let pixel = &mut image.pixels[index];
-            let luminance =
-                (0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2]).clamp(0.0, 1.0);
-            let amplitude = amount * (0.35 + 0.65 * luminance.sqrt());
+            let luminance = luma(*pixel).clamp(0.0, 1.0);
+            let amplitude = amount * (0.35 + 0.65 * luminance.sqrt()) * preserve_factor;
             let offset = noise * amplitude;
             for channel in pixel.iter_mut() {
                 *channel += offset;
@@ -76,14 +146,18 @@ pub fn apply_grain(image: &mut LinearImage, settings: &GrainSettings) {
 
 /// Applies a post-crop vignette. Positive amounts darken corners.
 pub fn apply_vignette(image: &mut LinearImage, settings: &VignetteSettings) {
-    if image.width == 0 || image.height == 0 || settings.amount == 0.0 {
+    if validate_image(image).is_err() {
         return;
     }
-    let amount = (settings.amount / 100.0).clamp(-1.0, 1.0) * 0.85;
-    let midpoint = (settings.midpoint / 100.0).clamp(0.0, 1.0);
-    let roundness = (settings.roundness / 100.0).clamp(-1.0, 1.0);
-    let feather = (settings.feather / 100.0).clamp(0.0, 1.0);
-    let highlight_guard = (settings.highlights / 100.0).clamp(0.0, 1.0);
+    let raw_amount = sanitize_range(settings.amount, -100.0, 100.0);
+    if raw_amount == 0.0 {
+        return;
+    }
+    let amount = raw_amount / 100.0 * 0.85;
+    let midpoint = sanitize_range(settings.midpoint, 0.0, 100.0) / 100.0;
+    let roundness = sanitize_range(settings.roundness, -100.0, 100.0) / 100.0;
+    let feather = sanitize_range(settings.feather, 0.0, 100.0) / 100.0;
+    let highlight_guard = sanitize_range(settings.highlights, 0.0, 100.0) / 100.0;
     let width = image.width as f32;
     let height = image.height as f32;
     for y in 0..image.height {
@@ -100,8 +174,7 @@ pub fn apply_vignette(image: &mut LinearImage, settings: &VignetteSettings) {
             falloff = falloff * falloff * (3.0 - 2.0 * falloff);
             let index = y as usize * image.width as usize + x as usize;
             let pixel = &mut image.pixels[index];
-            let luminance =
-                (0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2]).clamp(0.0, 1.0);
+            let luminance = luma(*pixel).clamp(0.0, 1.0);
             let protection = 1.0 - highlight_guard * smoothstep(luminance);
             let factor = (1.0 - amount * falloff * protection).max(0.0);
             for channel in pixel.iter_mut() {
@@ -113,29 +186,30 @@ pub fn apply_vignette(image: &mut LinearImage, settings: &VignetteSettings) {
 
 /// Applies glow, bloom, and halation.
 pub fn apply_glow(image: &mut LinearImage, settings: &GlowSettings) -> Result<(), EffectError> {
-    if image.width == 0 || image.height == 0 {
-        return Err(EffectError::EmptyImage);
-    }
+    validate_image(image)?;
+    let glow_amount = sanitize_range(settings.glow, 0.0, 100.0);
+    let bloom_amount = sanitize_range(settings.bloom, 0.0, 100.0);
+    let halation_amount = sanitize_range(settings.halation, 0.0, 100.0);
     let short_edge = image.width.min(image.height) as f32;
-    if settings.glow > 0.0 {
+    if glow_amount > 0.0 {
         let radius = ((short_edge * 0.015).round() as usize).max(1);
         let blurred = box_blur_rgb(image, radius, 2);
-        let amount = (settings.glow / 100.0).clamp(0.0, 1.0) * 0.55;
+        let amount = glow_amount / 100.0 * 0.55;
         for (pixel, glow) in image.pixels.iter_mut().zip(blurred) {
-            let luminance = 0.2126 * glow[0] + 0.7152 * glow[1] + 0.0722 * glow[2];
+            let luminance = luma(glow);
             for channel in 0..3 {
                 pixel[channel] = pixel[channel] * (1.0 - amount * 0.25)
                     + (glow[channel] * (1.0 - amount * 0.5) + luminance * amount * 0.5) * amount;
             }
         }
     }
-    if settings.bloom > 0.0 {
+    if bloom_amount > 0.0 {
         let radius = ((short_edge * 0.03).round() as usize).max(1);
         let highlights: Vec<[f32; 3]> = image
             .pixels
             .iter()
             .map(|pixel| {
-                let luminance = 0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2];
+                let luminance = luma(*pixel);
                 let excess = (luminance - 0.55).max(0.0);
                 if excess <= 0.0 {
                     [0.0; 3]
@@ -145,27 +219,26 @@ pub fn apply_glow(image: &mut LinearImage, settings: &GlowSettings) -> Result<()
             })
             .collect();
         let blurred = blur_pixels(image.width, image.height, &highlights, radius, 3);
-        let amount = (settings.bloom / 100.0).clamp(0.0, 1.0) * 0.9;
+        let amount = bloom_amount / 100.0 * 0.9;
         for (pixel, bloom) in image.pixels.iter_mut().zip(blurred) {
             for channel in 0..3 {
                 pixel[channel] += bloom[channel] * amount;
             }
         }
     }
-    if settings.halation > 0.0 {
+    if halation_amount > 0.0 {
         let radius = ((short_edge * 0.02).round() as usize).max(1);
         let highlights: Vec<[f32; 3]> = image
             .pixels
             .iter()
             .map(|pixel| {
-                let luminance =
-                    (0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2]).clamp(0.0, 4.0);
+                let luminance = luma(*pixel).clamp(0.0, 4.0);
                 let excess = (luminance - 0.5).max(0.0);
                 [excess, excess * 0.35, excess * 0.12]
             })
             .collect();
         let blurred = blur_pixels(image.width, image.height, &highlights, radius, 2);
-        let amount = (settings.halation / 100.0).clamp(0.0, 1.0) * 0.8;
+        let amount = halation_amount / 100.0 * 0.8;
         for (pixel, halo) in image.pixels.iter_mut().zip(blurred) {
             for channel in 0..3 {
                 pixel[channel] += halo[channel] * amount;
@@ -180,6 +253,10 @@ fn smoothstep(value: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+fn luma(pixel: [f32; 3]) -> f32 {
+    0.2126 * pixel[0] + 0.7152 * pixel[1] + 0.0722 * pixel[2]
+}
+
 fn hash_settings(settings: &GrainSettings) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     for value in [settings.amount, settings.size, settings.roughness] {
@@ -188,7 +265,8 @@ fn hash_settings(settings: &GrainSettings) -> u64 {
             hash = hash.wrapping_mul(0x1000_0000_01b3);
         }
     }
-    hash
+    hash ^= u64::from(settings.preserve);
+    hash.wrapping_mul(0x1000_0000_01b3)
 }
 
 fn hash_cell(x: i32, y: i32, seed: u64) -> f32 {
@@ -344,7 +422,93 @@ mod tests {
         let b = apply_effects(&img, &settings).unwrap();
         assert_eq!(a, b);
         assert_ne!(a, img);
+        assert_eq!(a.metadata, img.metadata);
         assert!(a.pixels.iter().flatten().all(|v| v.is_finite()));
+        assert_eq!(
+            apply_effects(&img, &EffectsSettings::default()).unwrap(),
+            img
+        );
+    }
+
+    #[test]
+    fn grain_preserve_keeps_existing_scan_grain_dominant() {
+        let mut pixels = Vec::new();
+        for y in 0..32 {
+            for x in 0..32 {
+                let noise = if (x + y) % 2 == 0 { 0.08 } else { -0.08 };
+                let value = 0.5 + noise;
+                pixels.push([value, value, value]);
+            }
+        }
+        let grainy = LinearImage::new(32, 32, pixels, Metadata::default()).unwrap();
+        let base = GrainSettings {
+            enabled: true,
+            amount: 50.0,
+            size: 20.0,
+            roughness: 60.0,
+            preserve: false,
+        };
+        let unpreserved = apply_effects(
+            &grainy,
+            &EffectsSettings {
+                grain: base.clone(),
+                ..EffectsSettings::default()
+            },
+        )
+        .unwrap();
+        let preserved = apply_effects(
+            &grainy,
+            &EffectsSettings {
+                grain: GrainSettings {
+                    preserve: true,
+                    ..base
+                },
+                ..EffectsSettings::default()
+            },
+        )
+        .unwrap();
+        let diff = |output: &LinearImage| -> f32 {
+            output
+                .pixels
+                .iter()
+                .zip(grainy.pixels.iter())
+                .map(|(out, source)| (out[0] - source[0]).abs())
+                .sum::<f32>()
+                / output.pixels.len() as f32
+        };
+        assert!(diff(&preserved) > 0.0);
+        assert!(diff(&preserved) < diff(&unpreserved));
+        for (out, source) in preserved.pixels.iter().zip(grainy.pixels.iter()) {
+            assert!((out[0] - source[0]) < 0.2);
+        }
+    }
+
+    #[test]
+    fn zero_grain_and_vignette_are_identity_and_bad_frames_error() {
+        let img = image(8, 8);
+        let settings = EffectsSettings {
+            grain: GrainSettings {
+                enabled: true,
+                amount: 0.0,
+                ..GrainSettings::default()
+            },
+            vignette: VignetteSettings {
+                amount: 0.0,
+                ..VignetteSettings::default()
+            },
+            ..EffectsSettings::default()
+        };
+        assert_eq!(apply_effects(&img, &settings).unwrap(), img);
+        let malformed = LinearImage {
+            width: 2,
+            height: 2,
+            pixels: vec![[0.0; 3]; 3],
+            metadata: Metadata::default(),
+        };
+        assert_eq!(
+            apply_effects(&malformed, &EffectsSettings::default()),
+            Err(EffectError::DimensionMismatch)
+        );
     }
 
     #[test]

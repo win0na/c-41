@@ -1,8 +1,13 @@
 //! Film scan measurement, base selection, and density-based inversion.
 //!
 //! The module works on linear RGB samples. It measures the unexposed film
-//! base and densest reference, derives per-scan inversion parameters, and
-//! converts samples through an exact path or per-channel lookup tables.
+//! base plus fog from the border and the densest reference from the interior,
+//! derives per-scan inversion parameters, and converts samples through an exact
+//! path or per-channel lookup tables. Base subtraction divides by the measured
+//! border level, so the orange mask and uniform fog are removed together while
+//! each dye layer keeps its own density response. The same measurement and
+//! validation path serves color negative, monochrome negative, and positive
+//! scans; positives skip inversion and pass finite samples through unchanged.
 //!
 //! # Border sampling and measurement
 //!
