@@ -19,10 +19,13 @@ use c41_engine::pipeline::render::{
 };
 use c41_engine::pipeline::{
     apply_reference_black_and_white, apply_reference_color_grading, apply_reference_color_mixer,
-    apply_reference_dng_profile, apply_reference_vibrance_saturation,
-    apply_reference_white_balance,
+    apply_reference_dng_profile, apply_reference_dng_profile_adjusted, apply_reference_tone_model,
+    apply_reference_vibrance_saturation, apply_reference_white_balance,
 };
-use c41_engine::settings::{BitDepth, CurvePoint, DitherMode, ProcessVersion, RenderSettings};
+use c41_engine::settings::{
+    BitDepth, ColorSettings, CurvePoint, CurvesSettings, DitherMode, ProcessVersion,
+    RenderSettings, ToneSettings,
+};
 use c41_engine::tiff::{TiffDecodeOptions, TiffEncodeOptions};
 use std::env;
 use std::fs;
@@ -33,7 +36,7 @@ fn usage() -> &'static str {
     "usage: render_probe --input PROBE --output OUT.tiff [--settings FILE] \
      [--input-domain linear-srgb|encoded-srgb] \
      [--output-space ProPhotoRGB|sRGB|AdobeRGB] [--bit-depth 8|16] \
-     [--dither none|ordered|error-diffusion] [--reference-prophoto]"
+     [--dither none|ordered|error-diffusion] [--reference-prophoto] [--reference-dng]"
 }
 
 fn parse_f32(value: &str, key: &str) -> Result<f32, String> {
@@ -196,6 +199,7 @@ fn main() -> ExitCode {
     let mut bit_depth = BitDepth::Sixteen;
     let mut dither = DitherMode::None;
     let mut reference_prophoto = false;
+    let mut reference_dng_requested = false;
     let mut i = 0;
     while i < args.len() {
         let key = &args[i];
@@ -229,6 +233,11 @@ fn main() -> ExitCode {
             }
             "--reference-prophoto" => {
                 reference_prophoto = true;
+                i += 1;
+                continue;
+            }
+            "--reference-dng" => {
+                reference_dng_requested = true;
                 i += 1;
                 continue;
             }
@@ -300,9 +309,19 @@ fn main() -> ExitCode {
         let mut image =
             decode_tiff_to_working(&bytes, &TiffDecodeOptions::default(), &input_domain_value)
                 .map_err(|error| format!("decode: {error}"))?;
-        let reference_dng = reference_prophoto && input_domain_value == InputDomain::LinearSrgbD65;
+        let reference_dng = (reference_dng_requested || reference_prophoto)
+            && input_domain_value == InputDomain::LinearSrgbD65;
         if reference_dng {
-            apply_reference_dng_profile(&mut image);
+            let has_reference_adjustments = settings.tone != ToneSettings::default()
+                || settings.curves != CurvesSettings::default()
+                || settings.white_balance.temperature != 0.0
+                || settings.white_balance.tint != 0.0
+                || settings.color != ColorSettings::default();
+            if has_reference_adjustments {
+                apply_reference_dng_profile_adjusted(&mut image);
+            } else {
+                apply_reference_dng_profile(&mut image);
+            }
         }
         let mut engine_settings = settings.clone();
         if reference_dng {
@@ -320,6 +339,9 @@ fn main() -> ExitCode {
             engine_settings.color.color_grading = Default::default();
             engine_settings.color.split_toning = Default::default();
             engine_settings.color.mixer = Default::default();
+            engine_settings.tone = ToneSettings::default();
+            engine_settings.curves = CurvesSettings::default();
+            apply_reference_tone_model(&mut image, &settings.tone, &settings.curves);
         }
         let mut rendered = render_global_develop(&image, &engine_settings)
             .map_err(|error| format!("render: {error}"))?;
