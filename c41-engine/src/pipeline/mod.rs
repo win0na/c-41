@@ -4,8 +4,11 @@ pub mod histogram;
 pub mod reference_adjustments;
 pub mod reference_bw_model;
 pub mod reference_dng_profile;
+pub mod reference_effects_model;
 pub mod reference_grading_model;
+pub mod reference_local_detail_model;
 pub mod reference_mixer_model;
+pub mod reference_sharpening_noise_model;
 pub mod reference_tone_model;
 pub mod reference_transfer;
 pub mod reference_wb_model;
@@ -16,8 +19,11 @@ pub use reference_bw_model::apply_reference_black_and_white;
 pub use reference_dng_profile::{
     apply_reference_dng_profile, apply_reference_dng_profile_adjusted,
 };
+pub use reference_effects_model::apply_reference_effects;
 pub use reference_grading_model::apply_reference_color_grading;
+pub use reference_local_detail_model::apply_reference_local_detail;
 pub use reference_mixer_model::apply_reference_color_mixer;
+pub use reference_sharpening_noise_model::apply_reference_sharpening_noise;
 pub use reference_tone_model::apply_reference_tone_model;
 pub use reference_transfer::{encode_reference_prophoto, encode_reference_prophoto_channel};
 pub use reference_wb_model::apply_reference_white_balance;

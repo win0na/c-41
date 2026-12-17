@@ -19,7 +19,8 @@ use c41_engine::pipeline::render::{
 };
 use c41_engine::pipeline::{
     apply_reference_black_and_white, apply_reference_color_grading, apply_reference_color_mixer,
-    apply_reference_dng_profile, apply_reference_dng_profile_adjusted, apply_reference_tone_model,
+    apply_reference_dng_profile, apply_reference_dng_profile_adjusted, apply_reference_effects,
+    apply_reference_local_detail, apply_reference_sharpening_noise, apply_reference_tone_model,
     apply_reference_vibrance_saturation, apply_reference_white_balance,
 };
 use c41_engine::settings::{
@@ -184,6 +185,81 @@ fn apply_setting(settings: &mut RenderSettings, key: &str, value: &str) -> Resul
                 _ => return Err(format!("unknown setting: {key}")),
             }
         }
+        "detail.texture" => settings.detail.texture = parse_f32(value, key)?,
+        "detail.clarity" => settings.detail.clarity = parse_f32(value, key)?,
+        "detail.dehaze" => settings.detail.dehaze = parse_f32(value, key)?,
+        "detail.sharpening.amount" => settings.detail.sharpening.amount = parse_f32(value, key)?,
+        "detail.sharpening.radius" => settings.detail.sharpening.radius = parse_f32(value, key)?,
+        "detail.sharpening.detail" => settings.detail.sharpening.detail = parse_f32(value, key)?,
+        "detail.sharpening.masking" => settings.detail.sharpening.masking = parse_f32(value, key)?,
+        "detail.sharpening.threshold" => {
+            settings.detail.sharpening.threshold = parse_f32(value, key)?
+        }
+        "detail.noise_reduction.luminance" => {
+            settings.detail.noise_reduction.luminance = parse_f32(value, key)?
+        }
+        "detail.noise_reduction.luminance_detail" => {
+            settings.detail.noise_reduction.luminance_detail = parse_f32(value, key)?
+        }
+        "detail.noise_reduction.color" => {
+            settings.detail.noise_reduction.color = parse_f32(value, key)?
+        }
+        "detail.noise_reduction.color_detail" => {
+            settings.detail.noise_reduction.color_detail = parse_f32(value, key)?
+        }
+        "detail.defringe.purple_amount" => {
+            settings.detail.defringe.purple_amount = parse_f32(value, key)?
+        }
+        "detail.defringe.purple_hue_low" => {
+            settings.detail.defringe.purple_hue_low = parse_f32(value, key)?
+        }
+        "detail.defringe.purple_hue_high" => {
+            settings.detail.defringe.purple_hue_high = parse_f32(value, key)?
+        }
+        "detail.defringe.green_amount" => {
+            settings.detail.defringe.green_amount = parse_f32(value, key)?
+        }
+        "detail.defringe.green_hue_low" => {
+            settings.detail.defringe.green_hue_low = parse_f32(value, key)?
+        }
+        "detail.defringe.green_hue_high" => {
+            settings.detail.defringe.green_hue_high = parse_f32(value, key)?
+        }
+        "detail.defringe.red_cyan" => settings.detail.defringe.red_cyan = parse_f32(value, key)?,
+        "detail.defringe.blue_yellow" => {
+            settings.detail.defringe.blue_yellow = parse_f32(value, key)?
+        }
+        "detail.lens.distortion_amount" => {
+            settings.detail.lens.distortion_amount = parse_f32(value, key)?
+        }
+        "detail.lens.vignette_amount" => {
+            settings.detail.lens.vignette_amount = parse_f32(value, key)?
+        }
+        "detail.lens.vignette_midpoint" => {
+            settings.detail.lens.vignette_midpoint = parse_f32(value, key)?
+        }
+        "detail.lens.chromatic_aberration_red_cyan" => {
+            settings.detail.lens.chromatic_aberration_red_cyan = parse_f32(value, key)?
+        }
+        "detail.lens.chromatic_aberration_blue_yellow" => {
+            settings.detail.lens.chromatic_aberration_blue_yellow = parse_f32(value, key)?
+        }
+        "effects.grain.enabled" => settings.effects.grain.enabled = parse_bool(value, key)?,
+        "effects.grain.amount" => settings.effects.grain.amount = parse_f32(value, key)?,
+        "effects.grain.size" => settings.effects.grain.size = parse_f32(value, key)?,
+        "effects.grain.roughness" => settings.effects.grain.roughness = parse_f32(value, key)?,
+        "effects.vignette.amount" => settings.effects.vignette.amount = parse_f32(value, key)?,
+        "effects.vignette.midpoint" => settings.effects.vignette.midpoint = parse_f32(value, key)?,
+        "effects.vignette.roundness" => {
+            settings.effects.vignette.roundness = parse_f32(value, key)?
+        }
+        "effects.vignette.feather" => settings.effects.vignette.feather = parse_f32(value, key)?,
+        "effects.vignette.highlights" => {
+            settings.effects.vignette.highlights = parse_f32(value, key)?
+        }
+        "effects.glow.glow" => settings.effects.glow.glow = parse_f32(value, key)?,
+        "effects.glow.bloom" => settings.effects.glow.bloom = parse_f32(value, key)?,
+        "effects.glow.halation" => settings.effects.glow.halation = parse_f32(value, key)?,
         _ => return Err(format!("unknown setting: {key}")),
     }
     Ok(())
@@ -359,6 +435,9 @@ fn main() -> ExitCode {
             apply_reference_color_grading(&mut rendered.image, &settings.color.color_grading);
             apply_reference_color_mixer(&mut rendered.image, &settings.color.mixer);
             apply_reference_black_and_white(&mut rendered.image, &settings.color.black_and_white);
+            apply_reference_local_detail(&mut rendered.image, &settings.detail);
+            apply_reference_sharpening_noise(&mut rendered.image, &settings.detail);
+            apply_reference_effects(&mut rendered.image, &settings.effects);
         }
         let output_bytes = if reference_prophoto && space == NamedSpace::ProPhoto {
             encode_reference_linear_tiff(
