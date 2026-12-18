@@ -4,14 +4,12 @@ on:
   push:
     paths:
       - "Resources/AppIcon.icon/**"
-      - "Resources/IconCandidates/**"
-      - "scripts/generate_icon_variants.py"
+      - "scripts/generate_app_icon.py"
       - ".github/workflows/icon-previews.yml"
   pull_request:
     paths:
       - "Resources/AppIcon.icon/**"
-      - "Resources/IconCandidates/**"
-      - "scripts/generate_icon_variants.py"
+      - "scripts/generate_app_icon.py"
       - ".github/workflows/icon-previews.yml"
   workflow_dispatch:
 
@@ -44,11 +42,9 @@ jobs:
         run: |
           set -euo pipefail
           ICONS=()
-          for candidate in Resources/IconCandidates/*.icon Resources/AppIcon.icon; do
-            if [ -d "$candidate" ]; then
-              ICONS+=("$candidate")
-            fi
-          done
+          if [ -d Resources/AppIcon.icon ]; then
+            ICONS+=("Resources/AppIcon.icon")
+          fi
           if [ "${#ICONS[@]}" -eq 0 ]; then
             echo "no .icon bundles found"
             exit 1

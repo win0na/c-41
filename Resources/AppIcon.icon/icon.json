@@ -66,63 +66,35 @@
       "layers": [
         {
           "name": "Front Film Strip artwork",
-          "image-name": "strip-1.svg",
+          "image-name": "strip-front.svg",
           "glass": true
         }
       ]
     },
     {
-      "name": "Middle Film Strip",
+      "name": "Rear Film Strip",
       "lighting": "combined",
       "specular": true,
       "specular-highlight-placement": "outside",
       "refractivity": {
         "enabled": true,
         "strength": 0.2,
-        "depth": 0.32
+        "depth": 0.3
       },
-      "blur-material": 0.45,
+      "blur-material": 0.5,
       "translucency": {
         "enabled": true,
-        "value": 0.38
+        "value": 0.42
       },
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.2
+        "opacity": 0.22
       },
-      "opacity": 0.64,
+      "opacity": 0.58,
       "layers": [
         {
-          "name": "Middle Film Strip artwork",
-          "image-name": "strip-2.svg",
-          "glass": true
-        }
-      ]
-    },
-    {
-      "name": "Back Film Strip",
-      "lighting": "combined",
-      "specular": true,
-      "specular-highlight-placement": "outside",
-      "refractivity": {
-        "enabled": true,
-        "strength": 0.14,
-        "depth": 0.26
-      },
-      "blur-material": 0.55,
-      "translucency": {
-        "enabled": true,
-        "value": 0.5
-      },
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.14
-      },
-      "opacity": 0.4,
-      "layers": [
-        {
-          "name": "Back Film Strip artwork",
-          "image-name": "strip-3.svg",
+          "name": "Rear Film Strip artwork",
+          "image-name": "strip-rear.svg",
           "glass": true
         }
       ]
