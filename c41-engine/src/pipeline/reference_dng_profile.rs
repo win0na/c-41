@@ -7,6 +7,7 @@
 
 #![allow(clippy::excessive_precision)]
 
+use super::reference_chromatic_profile::corrected_chromatic_profile;
 use crate::frame::LinearImage;
 
 const DEGREE: usize = 5;
@@ -1233,6 +1234,20 @@ fn apply_reference_dng_profile_inner(image: &mut LinearImage, near_neutral: bool
         }
         if near_neutral {
             chromatic_near_neutral_correction(&lab, &work, &mut out);
+            let chroma = lab[1].hypot(lab[2]);
+            let t = ((chroma - 20.0) / 25.0).clamp(0.0, 1.0);
+            let weight = t * t * (3.0 - 2.0 * t);
+            if weight > 0.0 {
+                let current = [
+                    out[0].clamp(0.0, 1.0),
+                    out[1].clamp(0.0, 1.0),
+                    out[2].clamp(0.0, 1.0),
+                ];
+                let smooth = corrected_chromatic_profile(work, current);
+                for channel in 0..3 {
+                    out[channel] = current[channel] * (1.0 - weight) + smooth[channel] * weight;
+                }
+            }
         }
         *pixel = [
             out[0].clamp(0.0, 1.0) as f32,

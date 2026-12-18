@@ -3,6 +3,7 @@
 pub mod histogram;
 pub mod reference_adjustments;
 pub mod reference_bw_model;
+mod reference_chromatic_profile;
 pub mod reference_dng_profile;
 pub mod reference_effects_model;
 pub mod reference_grading_model;
