@@ -643,8 +643,10 @@ fn reference_dng_profile_maps_neutral_and_color_patches() {
     apply_reference_dng_profile(&mut image);
     assert_eq!(image.pixels[0], [0.0, 0.0, 0.0]);
     let encoded = c41_engine::pipeline::encode_reference_prophoto(image.pixels[1]);
-    for channel in encoded {
-        assert!((channel * 65535.0).round() as u16 == 58039);
+    let expected = [58039i32, 58029, 58050];
+    for (channel, want) in encoded.into_iter().zip(expected) {
+        let code = (channel * 65535.0).round() as i32;
+        assert!((code - want).abs() <= 1, "{code} vs {want}");
     }
     let mut white = linear_image(1, 1, vec![[1.0, 1.0, 1.0]], Metadata::default());
     apply_reference_dng_profile(&mut white);

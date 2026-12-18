@@ -20,7 +20,8 @@ use c41_engine::pipeline::render::{
 use c41_engine::pipeline::{
     apply_reference_black_and_white, apply_reference_color_grading, apply_reference_color_mixer,
     apply_reference_dng_profile, apply_reference_dng_profile_adjusted, apply_reference_effects,
-    apply_reference_local_detail, apply_reference_sharpening_noise, apply_reference_tone_model,
+    apply_reference_local_detail, apply_reference_noise_reduction, apply_reference_sharpening,
+    apply_reference_smooth_tone_correction, apply_reference_tone_model,
     apply_reference_vibrance_saturation, apply_reference_white_balance,
 };
 use c41_engine::settings::{
@@ -387,12 +388,13 @@ fn main() -> ExitCode {
                 .map_err(|error| format!("decode: {error}"))?;
         let reference_dng = (reference_dng_requested || reference_prophoto)
             && input_domain_value == InputDomain::LinearSrgbD65;
+        let has_reference_adjustments = settings.tone != ToneSettings::default()
+            || settings.curves != CurvesSettings::default()
+            || settings.white_balance.temperature != 0.0
+            || settings.white_balance.tint != 0.0
+            || settings.color != ColorSettings::default();
         if reference_dng {
-            let has_reference_adjustments = settings.tone != ToneSettings::default()
-                || settings.curves != CurvesSettings::default()
-                || settings.white_balance.temperature != 0.0
-                || settings.white_balance.tint != 0.0
-                || settings.color != ColorSettings::default();
+            apply_reference_noise_reduction(&mut image, &settings.detail.noise_reduction);
             if has_reference_adjustments {
                 apply_reference_dng_profile_adjusted(&mut image);
             } else {
@@ -436,7 +438,10 @@ fn main() -> ExitCode {
             apply_reference_color_mixer(&mut rendered.image, &settings.color.mixer);
             apply_reference_black_and_white(&mut rendered.image, &settings.color.black_and_white);
             apply_reference_local_detail(&mut rendered.image, &settings.detail);
-            apply_reference_sharpening_noise(&mut rendered.image, &settings.detail);
+            apply_reference_sharpening(&mut rendered.image, &settings.detail.sharpening);
+            if !has_reference_adjustments {
+                apply_reference_smooth_tone_correction(&mut rendered.image);
+            }
             apply_reference_effects(&mut rendered.image, &settings.effects);
         }
         let output_bytes = if reference_prophoto && space == NamedSpace::ProPhoto {

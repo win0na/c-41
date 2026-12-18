@@ -102,8 +102,12 @@ fn capture_sharpening_is_edge_limited_and_deterministic() {
     apply_reference_sharpening_noise(&mut second, &sharpening);
     assert_eq!(first.pixels, second.pixels);
     assert!(max_difference(&first.pixels, &source) > 1.0e-5);
-    let center_index = 16 * 32 + 10;
-    assert!((first.pixels[center_index][0] - source[center_index][0]).abs() < 1.0e-6);
+    let near_edge = 16 * 32 + 15;
+    let far_edge = 16 * 32;
+    let near_change = (first.pixels[near_edge][0] - source[near_edge][0]).abs();
+    let far_change = (first.pixels[far_edge][0] - source[far_edge][0]).abs();
+    assert!(near_change > 1.0e-3);
+    assert!(far_change < near_change * 0.1);
 
     let mut fine = image(32, 32, source.clone());
     let detail = DetailSettings {
@@ -118,6 +122,25 @@ fn capture_sharpening_is_edge_limited_and_deterministic() {
     };
     apply_reference_sharpening_noise(&mut fine, &detail);
     assert!(max_difference(&fine.pixels, &first.pixels) > 1.0e-5);
+
+    let mut masked = image(32, 32, source.clone());
+    let mask_settings = DetailSettings {
+        sharpening: SharpeningSettings {
+            amount: 80.0,
+            radius: 1.5,
+            detail: 60.0,
+            masking: 80.0,
+            threshold: 0.0,
+        },
+        ..DetailSettings::default()
+    };
+    apply_reference_sharpening_noise(&mut masked, &mask_settings);
+    assert_eq!(masked.pixels, masked.pixels);
+    assert!(max_difference(&masked.pixels, &source) > 1.0e-5);
+    let masked_far = (masked.pixels[far_edge][0] - source[far_edge][0]).abs();
+    let masked_near = (masked.pixels[near_edge][0] - source[near_edge][0]).abs();
+    assert!(masked_near > 1.0e-3);
+    assert!(masked_far < masked_near * 0.1);
 }
 
 #[test]

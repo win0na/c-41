@@ -52,37 +52,272 @@ fn finite_range(value: f32, low: f64, high: f64) -> f64 {
     }
 }
 
-fn sharpening_values(settings: &SharpeningSettings) -> (f64, f64, f64, f64, f64) {
+fn reference_sharpen_weights_with_limit(radius: f64, count: usize) -> Vec<f64> {
+    if radius == 0.0 {
+        let mut weights = vec![0.0; count + 1];
+        weights[0] = 1.0;
+        return weights;
+    }
+    let mut total = 1.0;
+    for step in 1..=count * 10 {
+        let scaled = (step as f64 / radius) / 10.0;
+        let value = (-scaled * scaled).exp();
+        total += value + value;
+    }
+    let normalizer = 16384.0 / total;
+    let mut quantized = vec![0i32; count + 1];
+    let mut used = 0i32;
+    for (offset, slot) in quantized.iter_mut().enumerate().take(count + 1).skip(1) {
+        let mut sum = 0.0;
+        for sample in 0..=10 {
+            let scaled = ((sample as f64 - 5.0) + offset as f64 * 10.0) / radius / 10.0;
+            let mut value = (-scaled * scaled).exp();
+            if sample == 0 || sample == 10 {
+                value *= 0.5;
+            }
+            sum += value;
+        }
+        let weight = (sum * normalizer + 0.5).floor() as i32;
+        *slot = weight;
+        used += weight * 2;
+    }
+    quantized[0] = 16384 - used;
+    let mut last = count;
+    while last > 0 && quantized[last] == 0 {
+        last -= 1;
+    }
+    quantized[..=last]
+        .iter()
+        .map(|&value| f64::from(value) / 16384.0)
+        .collect()
+}
+
+fn reference_sharpen_weights(radius: f64) -> Vec<f64> {
+    reference_sharpen_weights_with_limit(radius, 60)
+}
+
+fn blur_plane(plane: &[f64], width: usize, height: usize, weights: &[f64]) -> Vec<f64> {
+    let radius = weights.len().saturating_sub(1);
+    if radius == 0 || width == 0 || height == 0 {
+        return plane
+            .iter()
+            .map(|&value| value * weights.first().copied().unwrap_or(1.0))
+            .collect();
+    }
+    let mut horizontal = vec![0.0f64; width * height];
+    for y in 0..height {
+        let row = y * width;
+        for x in 0..width {
+            let mut sum = weights[0] * plane[row + x];
+            for (offset, &weight) in weights.iter().enumerate().skip(1) {
+                if weight == 0.0 {
+                    continue;
+                }
+                let left = x.saturating_sub(offset);
+                let right = (x + offset).min(width - 1);
+                sum += weight * (plane[row + left] + plane[row + right]);
+            }
+            horizontal[row + x] = sum;
+        }
+    }
+    let mut output = vec![0.0f64; width * height];
+    for y in 0..height {
+        for x in 0..width {
+            let mut sum = weights[0] * horizontal[y * width + x];
+            for (offset, &weight) in weights.iter().enumerate().skip(1) {
+                if weight == 0.0 {
+                    continue;
+                }
+                let up = y.saturating_sub(offset);
+                let down = (y + offset).min(height - 1);
+                sum += weight * (horizontal[up * width + x] + horizontal[down * width + x]);
+            }
+            output[y * width + x] = sum;
+        }
+    }
+    output
+}
+
+fn neighborhood_min_max(plane: &[f64], width: usize, height: usize) -> (Vec<f64>, Vec<f64>) {
+    let count = width * height;
+    let mut minimum = vec![0.0f64; count];
+    let mut maximum = vec![0.0f64; count];
+    for y in 0..height {
+        let up = y.saturating_sub(1);
+        let down = (y + 1).min(height - 1);
+        for x in 0..width {
+            let left = x.saturating_sub(1);
+            let right = (x + 1).min(width - 1);
+            let mut low = plane[y * width + x];
+            let mut high = low;
+            for sy in [up, y, down] {
+                for sx in [left, x, right] {
+                    let value = plane[sy * width + sx];
+                    low = low.min(value);
+                    high = high.max(value);
+                }
+            }
+            minimum[y * width + x] = low;
+            maximum[y * width + x] = high;
+        }
+    }
+    (minimum, maximum)
+}
+
+fn encode_sharpen_channel(linear: f64) -> f64 {
+    linear.clamp(0.0, 1.0).powf(5.0 / 9.0)
+}
+
+fn decode_sharpen_channel(encoded: f64) -> f64 {
+    encoded.clamp(0.0, 1.0).powf(1.8)
+}
+
+fn apply_sharpening(image: &mut LinearImage, settings: &SharpeningSettings) {
+    if image.pixels.is_empty() {
+        return;
+    }
+    let width = image.width as usize;
+    let height = image.height as usize;
+    let count = width * height;
     let all_zero = settings.amount == 0.0
         && settings.detail == 0.0
         && settings.masking == 0.0
         && settings.threshold == 0.0
         && (settings.radius - 1.0).abs() < 1.0e-6;
-    if all_zero {
-        (40.0, 1.0, 25.0, 0.0, 0.0)
+    let amount = if all_zero {
+        40.0
     } else {
-        (
-            finite_range(settings.amount, 0.0, 150.0),
-            finite_range(settings.radius, 0.5, 3.0),
-            finite_range(settings.detail, 0.0, 100.0),
-            finite_range(settings.masking, 0.0, 100.0),
-            finite_range(settings.threshold, 0.0, 100.0),
-        )
+        finite_range(settings.amount, 0.0, 150.0)
+    };
+    let radius = if all_zero {
+        1.0
+    } else {
+        finite_range(settings.radius, 0.5, 3.0)
+    };
+    let detail = if all_zero {
+        25.0
+    } else {
+        finite_range(settings.detail, 0.0, 100.0)
+    };
+    let masking = if all_zero {
+        0.0
+    } else {
+        finite_range(settings.masking, 0.0, 100.0)
+    };
+    let sharpness = amount * 0.01;
+    if sharpness <= 0.0 {
+        return;
     }
-}
+    let detail = (detail * 0.01).clamp(0.0, 1.0);
+    let masking_fraction = (masking * 0.01).clamp(0.0, 1.0);
+    let radius_int = (radius * 10.0).round();
+    let blur_scale = ((radius_int - 5.0) / 25.0) * 2.2 + 0.8;
+    let main_sigma = blur_scale.max(0.5);
+    let big_sigma = 0.3f64.max(0.3 * blur_scale).max(0.5) * 1.0;
+    let main_weights = reference_sharpen_weights(main_sigma);
+    let big_weights = reference_sharpen_weights(big_sigma);
+    let v77 = 5.2;
+    let gain = (main_weights[0] + main_weights[1]) * v77 * sharpness;
+    let v48 = 1.0 + 2.0 * v77 * sharpness;
+    let z_factor = (v48 - 1.0) * detail + 1.0;
+    let blend = detail * 0.67 + 0.33;
 
-fn disc_offsets(radius: f64) -> Vec<(i32, i32)> {
-    let limit = radius.ceil() as i32;
-    let radius_squared = radius * radius + 1.0e-6;
-    let mut offsets = Vec::new();
-    for dy in -limit..=limit {
-        for dx in -limit..=limit {
-            if (dx * dx + dy * dy) as f64 <= radius_squared {
-                offsets.push((dx, dy));
+    let mut encoded_rgb = vec![[0.0f64; 3]; count];
+    let mut y1 = vec![0.0f64; count];
+    for index in 0..count {
+        let pixel = image.pixels[index];
+        let red = f64::from(pixel[0]).clamp(0.0, 1.0);
+        let green = f64::from(pixel[1]).clamp(0.0, 1.0);
+        let blue = f64::from(pixel[2]).clamp(0.0, 1.0);
+        let luma_linear = (0.288086 * red + 0.711914 * green).clamp(0.0, 1.0);
+        y1[index] = encode_sharpen_channel(luma_linear);
+        encoded_rgb[index] = [
+            encode_sharpen_channel(red),
+            encode_sharpen_channel(green),
+            encode_sharpen_channel(blue),
+        ];
+    }
+
+    let edge_factor = if masking > 0.0 {
+        let edge_span = 3.0 * main_sigma;
+        let first_sigma = 0.3f64.max(0.5 * edge_span);
+        let second_sigma = 0.3f64.max(edge_span - first_sigma);
+        let first_weights = reference_sharpen_weights_with_limit(first_sigma, 31);
+        let second_weights = reference_sharpen_weights_with_limit(second_sigma, 31);
+        let smoothed = blur_plane(&y1, width, height, &first_weights);
+        let (low, high) = neighborhood_min_max(&smoothed, width, height);
+        let first_sum = first_weights[0] + first_weights.get(1).copied().unwrap_or(0.0);
+        let second_sum = second_weights[0] + second_weights.get(1).copied().unwrap_or(0.0);
+        let base = 0.95 - 0.8 * masking_fraction;
+        let edge_scale = (base * 8.0) / (1.0 - base);
+        let slope = edge_scale / (first_sum * second_sum);
+        let mut edge_mask = vec![0.0f64; count];
+        for index in 0..count {
+            let range = (high[index] - low[index]).max(0.0);
+            let curved = slope * range / (1.0 + (slope - 1.0) * range);
+            let first = curved * (2.0 - curved);
+            let shaped = first * (2.0 - first);
+            edge_mask[index] = (shaped * shaped * shaped * shaped * shaped).clamp(0.0, 1.0);
+        }
+        let blurred_mask = blur_plane(&edge_mask, width, height, &second_weights);
+        let remaining = (1.0 - masking_fraction) * 10.0;
+        let floor = if remaining > 9.0 {
+            (remaining - 9.0) * (remaining - 9.0)
+        } else {
+            0.0
+        };
+        blurred_mask
+            .into_iter()
+            .map(|value| (value + floor * (1.0 - value)).clamp(0.0, 1.0))
+            .collect()
+    } else {
+        vec![1.0f64; count]
+    };
+
+    let mut y2 = y1.clone();
+    for pass in 0..4usize {
+        let blurred = blur_plane(&y2, width, height, &main_weights);
+        let pass_gain = gain / (4.0 - pass as f64);
+        for index in 0..count {
+            let value = y1[index] + pass_gain * (y2[index] - blurred[index]);
+            y2[index] = value.clamp(0.0, 1.0);
+        }
+    }
+    let main_blur = blur_plane(&y1, width, height, &main_weights);
+    let big_blur = blur_plane(&y1, width, height, &big_weights);
+    let mut y3 = vec![0.0f64; count];
+    for index in 0..count {
+        let value = y1[index] + gain * (big_blur[index] - main_blur[index]);
+        y3[index] = value.clamp(0.0, 1.0);
+    }
+    let (minimum, maximum) = neighborhood_min_max(&big_blur, width, height);
+    for y in 0..height {
+        for x in 0..width {
+            let index = y * width + x;
+            let base_y1 = y1[index];
+            let mixed = y3[index] + detail * (y2[index] - y3[index]);
+            let mid = 0.5 * (maximum[index] + minimum[index]);
+            let half = 0.5 * (maximum[index] - minimum[index]) * z_factor;
+            let clamped = mixed.clamp(mid - half, mid + half);
+            let new_y = clamped + blend * (mixed - clamped);
+            let delta = new_y - base_y1;
+            let diff = delta / (1.0 + 3.0 * delta.abs());
+            let clipped = base_y1 + diff;
+            let shadow = (5.882_352_829 * base_y1.min(clipped) - 0.176_470_593).clamp(0.0, 1.0);
+            let highlight = (-8.333_333_015 * base_y1 + 8.083_333_015).clamp(0.0, 1.0);
+            let roll = shadow * highlight * edge_factor[index];
+            let factor = if base_y1 > 0.0 {
+                1.0 + roll * (clipped / base_y1 - 1.0)
+            } else {
+                1.0 - roll
+            };
+            let pixel = &mut image.pixels[index];
+            for channel in 0..3 {
+                let encoded = (encoded_rgb[index][channel] * factor).clamp(0.0, 1.0);
+                pixel[channel] = decode_sharpen_channel(encoded) as f32;
             }
         }
     }
-    offsets
 }
 
 fn activity_from_range(range: f64) -> f64 {
@@ -105,99 +340,26 @@ fn local_luma_range(light: &[f64], width: usize, height: usize, x: usize, y: usi
     (high - low).max(0.0)
 }
 
-fn blurred_luma(image: &LinearImage, left: &[f64], offsets: &[(i32, i32)]) -> Vec<f64> {
-    let width = image.width as i32;
-    let height = image.height as i32;
-    let mut output = vec![0.0; left.len()];
-    let count = offsets.len() as f64;
-    for y in 0..height {
-        for x in 0..width {
-            let mut sum = 0.0;
-            for &(dx, dy) in offsets {
-                let sx = (x + dx).clamp(0, width - 1) as usize;
-                let sy = (y + dy).clamp(0, height - 1) as usize;
-                sum += left[sy * image.width as usize + sx];
-            }
-            output[y as usize * image.width as usize + x as usize] = sum / count;
-        }
-    }
-    output
-}
-
-fn apply_sharpening(image: &mut LinearImage, settings: &SharpeningSettings) {
-    if image.pixels.is_empty() {
-        return;
-    }
-    let (amount, radius, detail, masking, threshold) = sharpening_values(settings);
-    if amount <= 0.0 {
-        return;
-    }
-    let offsets = disc_offsets(radius);
-    let original: Vec<[f64; 3]> = image.pixels.iter().map(|&pixel| sanitize(pixel)).collect();
-    let light: Vec<f64> = original.iter().map(|&pixel| luma(pixel)).collect();
-    let blur = blurred_luma(image, &light, &offsets);
-    let width = image.width as i32;
-    let height = image.height as i32;
-    let gain = amount / 100.0 * 0.5 * (0.75 + 0.5 * detail / 100.0);
-    let threshold_delta = threshold / 100.0 * 0.03;
-    let mask_width = 0.002 + 0.06 * masking / 100.0;
-    for y in 0..height {
-        for x in 0..width {
-            let index = y as usize * image.width as usize + x as usize;
-            let delta = light[index] - blur[index];
-            let magnitude = delta.abs();
-            if magnitude <= threshold_delta {
-                continue;
-            }
-            let local_range = local_luma_range(
-                &light,
-                width as usize,
-                height as usize,
-                x as usize,
-                y as usize,
-            );
-            let activity = activity_from_range(local_range);
-            if activity <= 1.0e-6 {
-                continue;
-            }
-            let mask_weight = if masking > 0.0 {
-                // Masking suppresses low-contrast texture but always lets real edges through.
-                let strength = (local_range / mask_width).clamp(0.0, 1.0);
-                activity * strength * strength * (3.0 - 2.0 * strength)
-            } else {
-                activity
-            };
-            if mask_weight <= 1.0e-6 {
-                continue;
-            }
-            let limited = delta * gain / (1.0 + delta.abs() * 1.5);
-            let adjusted = clamp01(light[index] + limited * mask_weight);
-            if magnitude > 1.0e-12 {
-                let scale = if light[index] > 1.0e-12 {
-                    adjusted / light[index]
-                } else {
-                    1.0 + limited / light[index].max(1.0e-12)
-                };
-                if scale.is_finite() && scale > 0.0 {
-                    for (channel, value) in original[index].iter().enumerate().take(3) {
-                        image.pixels[index][channel] = clamp01(value * scale) as f32;
-                    }
-                }
-            }
-        }
-    }
-}
-
 fn noise_values(settings: &NoiseReductionSettings) -> (f64, f64, f64, f64) {
     let luminance = finite_range(settings.luminance, 0.0, 100.0);
-    let luminance_detail = finite_range(settings.luminance_detail, 0.0, 100.0);
+    let raw_luminance_detail = settings.luminance_detail;
+    let luminance_detail = if !raw_luminance_detail.is_finite() || raw_luminance_detail == 0.0 {
+        50.0
+    } else {
+        finite_range(raw_luminance_detail, 0.0, 100.0)
+    };
     let raw_color = settings.color;
     let color = if !raw_color.is_finite() || raw_color == 0.0 {
         25.0
     } else {
         finite_range(raw_color, 0.0, 100.0)
     };
-    let color_detail = finite_range(settings.color_detail, 0.0, 100.0);
+    let raw_color_detail = settings.color_detail;
+    let color_detail = if !raw_color_detail.is_finite() || raw_color_detail == 0.0 {
+        50.0
+    } else {
+        finite_range(raw_color_detail, 0.0, 100.0)
+    };
     (luminance, luminance_detail, color, color_detail)
 }
 
@@ -257,70 +419,277 @@ fn bilateral_luma(
     output
 }
 
-struct ChromaFilter {
-    radius: i32,
-    sigma_range: f64,
-    strength: f64,
-    spatial_scale: f64,
+fn srgb_linearize(value: f64) -> f64 {
+    let value = clamp01(value);
+    if value <= 0.040_449_936 {
+        value / 12.92
+    } else {
+        ((value + 0.055) * 0.947_867_298_6).powf(2.4)
+    }
 }
 
-fn bilateral_chroma(
-    width: usize,
-    height: usize,
-    luma_values: &[f64],
-    activity: &[f64],
-    chroma: [&mut [f64]; 2],
-    filter: &ChromaFilter,
-) {
-    let ChromaFilter {
-        radius,
-        sigma_range,
-        strength,
-        spatial_scale,
-    } = *filter;
-    if strength <= 0.0 || width == 0 || height == 0 {
+fn noise_filter_radius(sigma: f64) -> usize {
+    if sigma <= 0.0 || sigma.is_nan() {
+        return 1;
+    }
+    let count = (sigma * 4.0 + 0.5).floor().max(1.0) as usize;
+    let mut total = 1.0;
+    for step in 1..=count * 10 {
+        let scaled = (step as f64 / sigma) / 10.0;
+        total += 2.0 * (-scaled * scaled).exp();
+    }
+    let normalizer = 16384.0 / total;
+    let mut taps = vec![0i32; count + 1];
+    let mut used = 0i32;
+    for (tap, slot) in taps.iter_mut().enumerate().take(count + 1).skip(1) {
+        let mut sum = 0.0;
+        for sample in 0..=10 {
+            let scaled = ((sample as f64 - 5.0) + tap as f64 * 10.0) / sigma / 10.0;
+            let mut weight = (-scaled * scaled).exp();
+            if sample == 0 || sample == 10 {
+                weight *= 0.5;
+            }
+            sum += weight;
+        }
+        let value = (sum * normalizer + 0.5).floor() as i32;
+        *slot = value;
+        used += value;
+    }
+    taps[0] = 16384 - 2 * used;
+    let mut last = count;
+    while last > 0 && taps[last] == 0 {
+        last -= 1;
+    }
+    last.max(1)
+}
+
+fn median3x3_plane(plane: &[f64], width: usize, height: usize) -> Vec<f64> {
+    let mut output = vec![0.0f64; plane.len()];
+    for y in 0..height {
+        let up = y.saturating_sub(1);
+        let down = (y + 1).min(height - 1);
+        for x in 0..width {
+            let left = x.saturating_sub(1);
+            let right = (x + 1).min(width - 1);
+            let mut values = [0.0f64; 9];
+            let mut index = 0;
+            for sy in [up, y, down] {
+                for sx in [left, x, right] {
+                    values[index] = plane[sy * width + sx];
+                    index += 1;
+                }
+            }
+            values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            output[y * width + x] = values[4];
+        }
+    }
+    output
+}
+
+fn coring_plane(plane: &mut [f64], sigma: f64) {
+    if sigma <= 0.0 || sigma.is_nan() {
         return;
     }
-    let range_divisor = 2.0 * sigma_range * sigma_range;
-    for channel in chroma {
-        let source = channel.to_vec();
-        for y in 0..height as i32 {
-            for x in 0..width as i32 {
-                let index = y as usize * width + x as usize;
-                let center = source[index];
-                let center_luma = luma_values[index];
-                let mut weighted = 0.0;
-                let mut total = 0.0;
-                for dy in -radius..=radius {
-                    let sy = (y + dy).clamp(0, height as i32 - 1) as usize;
-                    for dx in -radius..=radius {
-                        let sx = (x + dx).clamp(0, width as i32 - 1) as usize;
-                        let spatial = (-(dx * dx + dy * dy) as f64
-                            / (2.0 * spatial_scale * spatial_scale))
-                            .exp();
-                        let other_index = sy * width + sx;
-                        let luma_diff = luma_values[other_index] - center_luma;
-                        let range = (-(luma_diff * luma_diff) / range_divisor).exp();
-                        let weight = spatial * range;
-                        weighted += weight * source[other_index];
-                        total += weight;
-                    }
+    const TABLE_SIZE: usize = 4096;
+    let exponent = -1.0 / (sigma * sigma);
+    let mut table = [0.0f64; TABLE_SIZE + 1];
+    for (index, slot) in table.iter_mut().enumerate() {
+        let x = index as f64 / TABLE_SIZE as f64 - 0.5;
+        *slot = clamp01(1.0 - (x * x * exponent).exp());
+    }
+    for value in plane {
+        let position = clamp01(*value + 0.5) * TABLE_SIZE as f64;
+        let mut index = position.floor() as usize;
+        let fraction = if index >= TABLE_SIZE {
+            index = TABLE_SIZE - 1;
+            1.0
+        } else {
+            position - index as f64
+        };
+        let factor = table[index] * (1.0 - fraction) + table[index + 1] * fraction;
+        *value *= factor;
+    }
+}
+
+struct ChromaBilateral {
+    radius: usize,
+    guide_coeff: f64,
+    first_coeff: f64,
+    second_coeff: f64,
+    spatial_coeff: f64,
+    detail: f64,
+}
+
+fn bilateral_chroma_axis(
+    guide: &[f64],
+    first: &[f64],
+    second: &[f64],
+    width: usize,
+    height: usize,
+    filter: &ChromaBilateral,
+    horizontal: bool,
+) -> (Vec<f64>, Vec<f64>) {
+    let radius = filter.radius;
+    let mut out_first = first.to_vec();
+    let mut out_second = second.to_vec();
+    if width <= 2 * radius || height <= 2 * radius {
+        return (out_first, out_second);
+    }
+    let mut spatial = vec![0.0f64; 2 * radius + 1];
+    for (slot, offset) in (-(radius as i32)..=radius as i32).enumerate() {
+        let d2 = f64::from(offset * offset) * filter.spatial_coeff;
+        spatial[slot] = 0.2 * ((1.0 - d2) * filter.detail + d2);
+    }
+    let x0 = radius;
+    let x1 = width - radius;
+    let y0 = radius;
+    let y1 = height - radius;
+    let (outer0, outer1, inner0, inner1) = if horizontal {
+        (y0..y1, 0, x0..x1, width)
+    } else {
+        (x0..x1, 0, y0..y1, height)
+    };
+    let _ = outer1;
+    for outer in outer0 {
+        for inner in inner0.clone() {
+            let (x, y) = if horizontal {
+                (inner, outer)
+            } else {
+                (outer, inner)
+            };
+            let center = y * width + x;
+            let guide_center = guide[center];
+            let first_center = first[center];
+            let second_center = second[center];
+            let mut total = 1.0;
+            let mut sum_first = first_center;
+            let mut sum_second = second_center;
+            for offset in -(radius as i32)..=radius as i32 {
+                if offset == 0 {
+                    continue;
                 }
-                let filtered = if total > 0.0 {
-                    weighted / total
+                let nx = if horizontal {
+                    inner as i32 + offset
                 } else {
-                    center
+                    inner as i32
                 };
-                channel[index] = center + strength * activity[index] * (filtered - center);
+                let ny = if horizontal {
+                    outer as i32
+                } else {
+                    inner as i32 + offset
+                };
+                let neighbor = ny as usize * width + nx as usize;
+                let dg = guide[neighbor] - guide_center;
+                let d1 = first[neighbor] - first_center;
+                let d2 = second[neighbor] - second_center;
+                let t = 1.0
+                    + spatial[(offset + radius as i32) as usize]
+                        * (filter.guide_coeff * dg * dg
+                            + filter.first_coeff * d1 * d1
+                            + filter.second_coeff * d2 * d2);
+                let weight = t.clamp(0.0, 1.0);
+                let weight = weight * weight * weight;
+                total += weight;
+                sum_first += weight * first[neighbor];
+                sum_second += weight * second[neighbor];
+            }
+            if total > 0.0 {
+                out_first[center] = sum_first / total;
+                out_second[center] = sum_second / total;
             }
         }
     }
+    let _ = inner1;
+    (out_first, out_second)
 }
 
-fn apply_noise_reduction(image: &mut LinearImage, settings: &NoiseReductionSettings) {
-    if image.pixels.is_empty() {
+fn apply_reference_chroma_denoise(
+    pixels: &mut [[f32; 3]],
+    width: usize,
+    height: usize,
+    color: f64,
+    color_detail: f64,
+) {
+    let color_fraction = (color / 100.0).clamp(0.0, 1.0);
+    if color_fraction <= 0.0 || width == 0 || height == 0 {
         return;
     }
+    let detail_fraction = (color_detail / 100.0).clamp(0.0, 1.0);
+    let count = width * height;
+    let mut guide = vec![0.0f64; count];
+    let mut first = vec![0.0f64; count];
+    let mut second = vec![0.0f64; count];
+    for index in 0..count {
+        let pixel = pixels[index];
+        let red = f64::from(pixel[0]);
+        let green = f64::from(pixel[1]);
+        let blue = f64::from(pixel[2]);
+        let y = 0.288_085_937_5 * red + 0.711_914_062_5 * green;
+        guide[index] = y;
+        first[index] = (red - y) * 0.702_331_961_591_220_8;
+        second[index] = (blue - y) * 0.25;
+    }
+    first = median3x3_plane(&first, width, height);
+    second = median3x3_plane(&second, width, height);
+    let sigma = 0.006 * 0.5 * (1.25 - detail_fraction);
+    coring_plane(&mut first, sigma);
+    coring_plane(&mut second, sigma);
+    let radius = noise_filter_radius(6.0);
+    let range = 2.0 * color_fraction * 0.006;
+    let range_coeff = -1.0 / (range * range);
+    let filter = ChromaBilateral {
+        radius,
+        guide_coeff: range_coeff,
+        first_coeff: range_coeff,
+        second_coeff: range_coeff,
+        spatial_coeff: 1.0 / 144.0,
+        detail: srgb_linearize(detail_fraction),
+    };
+    let horizontal = bilateral_chroma_axis(&guide, &first, &second, width, height, &filter, true);
+    let vertical = bilateral_chroma_axis(
+        &guide,
+        &horizontal.0,
+        &horizontal.1,
+        width,
+        height,
+        &filter,
+        false,
+    );
+    for index in 0..count {
+        let y = guide[index];
+        let c1 = vertical.0[index];
+        let c2 = vertical.1[index];
+        let red = y + 1.423_828_125 * c1;
+        let green = y - 0.576_171_875 * c1;
+        let blue = y + 4.0 * c2;
+        pixels[index] = [
+            clamp01(red) as f32,
+            clamp01(green) as f32,
+            clamp01(blue) as f32,
+        ];
+    }
+}
+
+fn prepare_image(image: &mut LinearImage) -> bool {
+    if image.pixels.len() != (image.width as usize * image.height as usize) {
+        let width = image.width as usize;
+        let height = image.height as usize;
+        if width == 0 || height == 0 || image.pixels.is_empty() {
+            return false;
+        }
+        image.pixels.truncate(width * height);
+        if image.pixels.len() < width * height {
+            return false;
+        }
+    }
+    for pixel in &mut image.pixels {
+        let clean = sanitize(*pixel);
+        *pixel = [clean[0] as f32, clean[1] as f32, clean[2] as f32];
+    }
+    true
+}
+
+fn apply_noise_reduction_raw(image: &mut LinearImage, settings: &NoiseReductionSettings) {
     let (luminance, luminance_detail, color, color_detail) = noise_values(settings);
     if luminance <= 0.0 && color <= 0.0 {
         return;
@@ -328,6 +697,12 @@ fn apply_noise_reduction(image: &mut LinearImage, settings: &NoiseReductionSetti
     let width = image.width as usize;
     let height = image.height as usize;
     let count = width * height;
+    if color > 0.0 {
+        apply_reference_chroma_denoise(&mut image.pixels, width, height, color, color_detail);
+    }
+    if luminance <= 0.0 {
+        return;
+    }
     let original: Vec<[f64; 3]> = image.pixels.iter().map(|&pixel| sanitize(pixel)).collect();
     let light: Vec<f64> = original.iter().map(|&pixel| luma(pixel)).collect();
     let mut activity = vec![0.0f64; count];
@@ -348,69 +723,33 @@ fn apply_noise_reduction(image: &mut LinearImage, settings: &NoiseReductionSetti
         spatial_scale: luma_spatial,
     };
     let denoised_light = bilateral_luma(width, height, &light, &activity, &luma_filter);
-    let mut cb = vec![0.0; count];
-    let mut cr = vec![0.0; count];
     for index in 0..count {
-        let y = light[index];
-        cb[index] = original[index][2] - y;
-        cr[index] = original[index][0] - y;
+        let delta = denoised_light[index] - light[index];
+        for (channel, value) in original[index].iter().enumerate() {
+            image.pixels[index][channel] = clamp01(*value + delta) as f32;
+        }
     }
-    let color_strength = (color / 100.0).clamp(0.0, 1.0) * 0.85;
-    let color_radius = 1 + ((100.0 - color_detail) / 100.0 * 1.5).round() as i32;
-    let color_spatial = 0.7 + color_detail / 100.0 * 0.8;
-    let color_range = 0.02 + color / 100.0 * 0.04;
-    let chroma_filter = ChromaFilter {
-        radius: color_radius,
-        sigma_range: color_range,
-        strength: color_strength,
-        spatial_scale: color_spatial,
-    };
-    bilateral_chroma(
-        width,
-        height,
-        &light,
-        &activity,
-        [&mut cb, &mut cr],
-        &chroma_filter,
-    );
-    for index in 0..count {
-        let y = denoised_light[index];
-        let blue = y + cb[index];
-        let red = y + cr[index];
-        let green = if LUMA[1] > 0.0 {
-            (y - red * LUMA[0] - blue * LUMA[2]) / LUMA[1]
-        } else {
-            y
-        };
-        image.pixels[index][0] = clamp01(red) as f32;
-        image.pixels[index][1] = clamp01(green) as f32;
-        image.pixels[index][2] = clamp01(blue) as f32;
+}
+
+/// Applies reference linear-working chroma/luminance noise reduction.
+pub fn apply_reference_noise_reduction(image: &mut LinearImage, settings: &NoiseReductionSettings) {
+    if prepare_image(image) {
+        apply_noise_reduction_raw(image, settings);
+    }
+}
+
+/// Applies reference late capture sharpening.
+pub fn apply_reference_sharpening(image: &mut LinearImage, settings: &SharpeningSettings) {
+    if prepare_image(image) {
+        apply_sharpening(image, settings);
     }
 }
 
 /// Applies reference capture sharpening and luminance/chroma noise reduction.
 pub fn apply_reference_sharpening_noise(image: &mut LinearImage, detail: &DetailSettings) {
-    if image.pixels.len() != (image.width as usize * image.height as usize) {
-        let width = image.width as usize;
-        let height = image.height as usize;
-        if width == 0 || height == 0 || image.pixels.is_empty() {
-            return;
-        }
-        image.pixels.truncate(width * height);
-        if image.pixels.len() < width * height {
-            return;
-        }
+    if !prepare_image(image) {
+        return;
     }
-    for pixel in &mut image.pixels {
-        let clean = sanitize(*pixel);
-        *pixel = [clean[0] as f32, clean[1] as f32, clean[2] as f32];
-    }
-    let noise_default = detail.noise_reduction == NoiseReductionSettings::default();
-    let sharpening_default = detail.sharpening == SharpeningSettings::default();
-    if !noise_default {
-        apply_noise_reduction(image, &detail.noise_reduction);
-    }
-    if !sharpening_default {
-        apply_sharpening(image, &detail.sharpening);
-    }
+    apply_noise_reduction_raw(image, &detail.noise_reduction);
+    apply_sharpening(image, &detail.sharpening);
 }
