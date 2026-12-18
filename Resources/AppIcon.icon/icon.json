@@ -1,1 +1,66 @@
-{"features":["refractivity","specular-location"],"fill-specializations":[{"value":{"linear-gradient":["srgb:0.78824,0.70196,1.00000,1.00000","srgb:0.43137,0.29412,0.80000,1.00000"],"orientation":{"start":{"x":0.5,"y":0},"stop":{"x":0.5,"y":1}}}},{"appearance":"dark","value":{"linear-gradient":["srgb:0.23137,0.16863,0.38431,1.00000","srgb:0.11765,0.07843,0.21961,1.00000"],"orientation":{"start":{"x":0.5,"y":0},"stop":{"x":0.5,"y":1}}}}],"groups":[{"name":"Amber Inversion Frame","lighting":"combined","specular":true,"specular-highlight-placement":"automatic","refractivity":{"enabled":true,"strength":0.24,"depth":0.28},"blur-material":0.12,"translucency":{"enabled":true,"value":0.45},"shadow":{"kind":"neutral","opacity":0.28},"opacity":1,"layers":[{"name":"Amber developed frame","image-name":"amber-end-frame.png","glass":true}]},{"name":"Crystal Film Strip and Core","lighting":"combined","specular":true,"specular-highlight-placement":"automatic","refractivity":{"enabled":true,"strength":0.22,"depth":0.32},"blur-material":0.18,"translucency":{"enabled":true,"value":0.60},"shadow":{"kind":"neutral","opacity":0.32},"opacity":1,"layers":[{"name":"35mm clear film ribbon and indigo core","image-name":"film-strip-core.png","glass":true}]}],"supported-platforms":{"squares":"shared"}}
+{
+  "features": [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.95686,0.95294,0.98431,1.00000",
+          "srgb:0.83922,0.81176,0.94118,1.00000"
+        ],
+        "orientation": {
+          "start": { "x": 0, "y": 0 },
+          "stop": { "x": 1, "y": 1 }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.16471,0.11765,0.29020,1.00000",
+          "srgb:0.07451,0.05098,0.14118,1.00000"
+        ],
+        "orientation": {
+          "start": { "x": 0, "y": 0 },
+          "stop": { "x": 1, "y": 1 }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Glass Negative Film Roll",
+      "lighting": "combined",
+      "specular": true,
+      "specular-highlight-placement": "automatic",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.22,
+        "depth": 0.30
+      },
+      "blur-material": 0.12,
+      "translucency": {
+        "enabled": true,
+        "value": 0.22
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.28
+      },
+      "opacity": 1,
+      "layers": [
+        {
+          "name": "Glass negative 35mm film roll",
+          "image-name": "glass-negative-film-roll.png",
+          "glass": true
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
