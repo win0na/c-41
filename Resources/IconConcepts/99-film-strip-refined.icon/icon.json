@@ -32,7 +32,35 @@
   ],
   "groups": [
     {
-      "name": "Glass Film Strip and Core",
+      "name": "Amber Inversion Frame",
+      "lighting": "combined",
+      "specular": true,
+      "specular-highlight-placement": "automatic",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.24,
+        "depth": 0.28
+      },
+      "blur-material": 0.12,
+      "translucency": {
+        "enabled": true,
+        "value": 0.04
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.28
+      },
+      "opacity": 1,
+      "layers": [
+        {
+          "name": "Amber developed frame",
+          "image-name": "amber-end-frame.png",
+          "glass": true
+        }
+      ]
+    },
+    {
+      "name": "Crystal Film Strip and Core",
       "lighting": "combined",
       "specular": true,
       "specular-highlight-placement": "automatic",
@@ -53,8 +81,8 @@
       "opacity": 1,
       "layers": [
         {
-          "name": "Glass film strip and amber slide",
-          "image-name": "film-sculpture.png",
+          "name": "35mm clear film ribbon and indigo core",
+          "image-name": "film-strip-core.png",
           "glass": true
         }
       ]
