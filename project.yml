@@ -57,6 +57,7 @@ targets:
     sources:
       - Sources/C41App
       - Resources/Assets.xcassets
+      - Resources/AppIcon.icon
       - path: NOTICE
         buildPhase: resources
     dependencies:

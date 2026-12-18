@@ -4,14 +4,10 @@ on:
   push:
     paths:
       - "Resources/AppIcon.icon/**"
-      - "Resources/IconConcepts/**"
-      - "scripts/generate_app_icon.py"
       - ".github/workflows/icon-previews.yml"
   pull_request:
     paths:
       - "Resources/AppIcon.icon/**"
-      - "Resources/IconConcepts/**"
-      - "scripts/generate_app_icon.py"
       - ".github/workflows/icon-previews.yml"
   workflow_dispatch:
 
@@ -40,51 +36,46 @@ jobs:
           test -x "$ICTOOL"
           "$ICTOOL" --version
           echo "ICTOOL=$ICTOOL" >> "$GITHUB_ENV"
-      - name: Render each icon bundle
+      - name: Compile the app icon asset
         run: |
           set -euo pipefail
-          ICONS=()
-          if [ -d Resources/AppIcon.icon ]; then
-            ICONS+=("Resources/AppIcon.icon")
-          fi
-          for candidate in Resources/IconConcepts/*.icon; do
-            if [ -d "$candidate" ]; then
-              ICONS+=("$candidate")
-            fi
-          done
-          if [ "${#ICONS[@]}" -eq 0 ]; then
-            echo "no .icon bundles found"
-            exit 1
-          fi
+          rm -rf compiled-icon
+          mkdir -p compiled-icon
+          xcrun actool Resources/AppIcon.icon --compile compiled-icon \
+            --platform iphoneos --minimum-deployment-target 26.0 \
+            --app-icon AppIcon --target-device iphone --target-device ipad \
+            --output-partial-info-plist compiled-icon/partial-info.plist
+          test -s compiled-icon/Assets.car
+          ls -l compiled-icon
+      - name: Render app icon previews
+        run: |
+          set -euo pipefail
+          icon=Resources/AppIcon.icon
+          outdir=icon-previews/AppIcon
           rm -rf icon-previews
-          mkdir -p icon-previews
-          for icon in "${ICONS[@]}"; do
-            name="$(basename "$icon" .icon)"
-            outdir="icon-previews/$name"
-            mkdir -p "$outdir"
-            for rendition in Default Dark ClearLight ClearDark TintedLight TintedDark; do
-              out="$outdir/${rendition}-gen27.png"
-              echo "rendering $name $rendition"
-              "$ICTOOL" "$icon" --export-image --output-file "$out" \
+          mkdir -p "$outdir"
+          for rendition in Default Dark ClearLight ClearDark TintedLight TintedDark; do
+            out="$outdir/${rendition}-gen27.png"
+            echo "rendering AppIcon $rendition"
+            "$ICTOOL" "$icon" --export-image --output-file "$out" \
+              --platform iOS --rendition "$rendition" \
+              --width 1024 --height 1024 --scale 1 \
+              --design-generation 27
+            test -s "$out"
+            if [ "$rendition" = "Default" ] || [ "$rendition" = "Dark" ]; then
+              out26="$outdir/${rendition}-gen26.png"
+              "$ICTOOL" "$icon" --export-image --output-file "$out26" \
                 --platform iOS --rendition "$rendition" \
                 --width 1024 --height 1024 --scale 1 \
+                --design-generation 26
+              test -s "$out26"
+              small="$outdir/${rendition}-gen27-128.png"
+              "$ICTOOL" "$icon" --export-image --output-file "$small" \
+                --platform iOS --rendition "$rendition" \
+                --width 128 --height 128 --scale 1 \
                 --design-generation 27
-              test -s "$out"
-              if [ "$rendition" = "Default" ] || [ "$rendition" = "Dark" ]; then
-                out26="$outdir/${rendition}-gen26.png"
-                "$ICTOOL" "$icon" --export-image --output-file "$out26" \
-                  --platform iOS --rendition "$rendition" \
-                  --width 1024 --height 1024 --scale 1 \
-                  --design-generation 26
-                test -s "$out26"
-                small="$outdir/${rendition}-gen27-128.png"
-                "$ICTOOL" "$icon" --export-image --output-file "$small" \
-                  --platform iOS --rendition "$rendition" \
-                  --width 128 --height 128 --scale 1 \
-                  --design-generation 27
-                test -s "$small"
-              fi
-            done
+              test -s "$small"
+            fi
           done
           find icon-previews -type f -name '*.png' -print0 | xargs -0 ls -l
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

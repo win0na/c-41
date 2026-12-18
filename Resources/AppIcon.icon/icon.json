@@ -7,18 +7,12 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.62745,0.50980,0.86275,1.00000",
-          "srgb:0.52549,0.40392,0.76863,1.00000"
+          "srgb:0.78824,0.70196,1.00000,1.00000",
+          "srgb:0.43137,0.29412,0.80000,1.00000"
         ],
         "orientation": {
-          "start": {
-            "x": 0.5,
-            "y": 0.0
-          },
-          "stop": {
-            "x": 0.5,
-            "y": 1.0
-          }
+          "start": { "x": 0.5, "y": 0 },
+          "stop": { "x": 0.5, "y": 1 }
         }
       }
     },
@@ -26,75 +20,69 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.22745,0.16471,0.34118,1.00000",
-          "srgb:0.14118,0.10196,0.23137,1.00000"
+          "srgb:0.23137,0.16863,0.38431,1.00000",
+          "srgb:0.11765,0.07843,0.21961,1.00000"
         ],
         "orientation": {
-          "start": {
-            "x": 0.5,
-            "y": 0.0
-          },
-          "stop": {
-            "x": 0.5,
-            "y": 1.0
-          }
+          "start": { "x": 0.5, "y": 0 },
+          "stop": { "x": 0.5, "y": 1 }
         }
       }
     }
   ],
   "groups": [
     {
-      "name": "Front Film Strip",
+      "name": "Amber Inversion Frame",
       "lighting": "combined",
       "specular": true,
       "specular-highlight-placement": "automatic",
       "refractivity": {
         "enabled": true,
-        "strength": 0.3,
-        "depth": 0.42
+        "strength": 0.24,
+        "depth": 0.28
       },
-      "blur-material": 0.35,
+      "blur-material": 0.12,
       "translucency": {
         "enabled": true,
-        "value": 0.1
+        "value": 0.04
       },
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.42
+        "opacity": 0.28
       },
-      "opacity": 1.0,
+      "opacity": 1,
       "layers": [
         {
-          "name": "Front Film Strip artwork",
-          "image-name": "strip-front.svg",
+          "name": "Amber developed frame",
+          "image-name": "amber-end-frame.png",
           "glass": true
         }
       ]
     },
     {
-      "name": "Rear Film Strip",
+      "name": "Crystal Film Strip and Core",
       "lighting": "combined",
       "specular": true,
-      "specular-highlight-placement": "outside",
+      "specular-highlight-placement": "automatic",
       "refractivity": {
         "enabled": true,
-        "strength": 0.2,
-        "depth": 0.3
+        "strength": 0.22,
+        "depth": 0.32
       },
-      "blur-material": 0.5,
+      "blur-material": 0.18,
       "translucency": {
         "enabled": true,
-        "value": 0.42
+        "value": 0.06
       },
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.22
+        "opacity": 0.32
       },
-      "opacity": 0.58,
+      "opacity": 1,
       "layers": [
         {
-          "name": "Rear Film Strip artwork",
-          "image-name": "strip-rear.svg",
+          "name": "35mm clear film ribbon and indigo core",
+          "image-name": "film-strip-core.png",
           "glass": true
         }
       ]
