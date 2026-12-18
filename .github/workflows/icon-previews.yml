@@ -50,8 +50,8 @@ jobs:
       - name: Render app icon previews
         run: |
           set -euo pipefail
-          icon=Resources/AppIcon.icon
-          outdir=icon-previews/AppIcon
+          icon="Resources/AppIcon.icon"
+          outdir="icon-previews/AppIcon"
           rm -rf icon-previews
           mkdir -p "$outdir"
           for rendition in Default Dark ClearLight ClearDark TintedLight TintedDark; do
