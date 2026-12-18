@@ -571,7 +571,7 @@ fn bilateral_chroma_axis(
                 let nx = if horizontal {
                     inner as i32 + offset
                 } else {
-                    inner as i32
+                    outer as i32
                 };
                 let ny = if horizontal {
                     outer as i32
