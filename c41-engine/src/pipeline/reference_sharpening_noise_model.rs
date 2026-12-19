@@ -532,7 +532,7 @@ fn bilateral_chroma_axis(
     let radius = filter.radius;
     let mut out_first = first.to_vec();
     let mut out_second = second.to_vec();
-    if width <= 2 * radius || height <= 2 * radius {
+    if width == 0 || height == 0 {
         return (out_first, out_second);
     }
     let mut spatial = vec![0.0f64; 2 * radius + 1];
@@ -540,18 +540,10 @@ fn bilateral_chroma_axis(
         let d2 = f64::from(offset * offset) * filter.spatial_coeff;
         spatial[slot] = 0.2 * ((1.0 - d2) * filter.detail + d2);
     }
-    let x0 = radius;
-    let x1 = width - radius;
-    let y0 = radius;
-    let y1 = height - radius;
-    let (outer0, outer1, inner0, inner1) = if horizontal {
-        (y0..y1, 0, x0..x1, width)
-    } else {
-        (x0..x1, 0, y0..y1, height)
-    };
-    let _ = outer1;
-    for outer in outer0 {
-        for inner in inner0.clone() {
+    let outer_count = if horizontal { height } else { width };
+    let inner_count = if horizontal { width } else { height };
+    for outer in 0..outer_count {
+        for inner in 0..inner_count {
             let (x, y) = if horizontal {
                 (inner, outer)
             } else {
@@ -568,20 +560,22 @@ fn bilateral_chroma_axis(
                 if offset == 0 {
                     continue;
                 }
-                let nx = if horizontal {
+                let neighbor_x = if horizontal {
                     inner as i32 + offset
                 } else {
                     outer as i32
                 };
-                let ny = if horizontal {
+                let neighbor_y = if horizontal {
                     outer as i32
                 } else {
                     inner as i32 + offset
                 };
-                let neighbor = ny as usize * width + nx as usize;
-                let dg = guide[neighbor] - guide_center;
-                let d1 = first[neighbor] - first_center;
-                let d2 = second[neighbor] - second_center;
+                let guide_n = sample_linear_extend(guide, width, height, neighbor_x, neighbor_y);
+                let first_n = sample_linear_extend(first, width, height, neighbor_x, neighbor_y);
+                let second_n = sample_linear_extend(second, width, height, neighbor_x, neighbor_y);
+                let dg = guide_n - guide_center;
+                let d1 = first_n - first_center;
+                let d2 = second_n - second_center;
                 let t = 1.0
                     + spatial[(offset + radius as i32) as usize]
                         * (filter.guide_coeff * dg * dg
@@ -590,8 +584,8 @@ fn bilateral_chroma_axis(
                 let weight = t.clamp(0.0, 1.0);
                 let weight = weight * weight * weight;
                 total += weight;
-                sum_first += weight * first[neighbor];
-                sum_second += weight * second[neighbor];
+                sum_first += weight * first_n;
+                sum_second += weight * second_n;
             }
             if total > 0.0 {
                 out_first[center] = sum_first / total;
@@ -599,8 +593,122 @@ fn bilateral_chroma_axis(
             }
         }
     }
-    let _ = inner1;
     (out_first, out_second)
+}
+
+fn sample_linear_extend(plane: &[f64], width: usize, height: usize, x: i32, y: i32) -> f64 {
+    if width == 0 || height == 0 {
+        return 0.0;
+    }
+    let row_value = |row: usize, x: i32| -> f64 {
+        let base = row * width;
+        if width == 1 {
+            return plane[base];
+        }
+        if x < 0 {
+            plane[base] + (x as f64) * (plane[base + 1] - plane[base])
+        } else if x >= width as i32 {
+            let k = (x - width as i32 + 1) as f64;
+            plane[base + width - 1] + k * (plane[base + width - 1] - plane[base + width - 2])
+        } else {
+            plane[base + x as usize]
+        }
+    };
+    if height == 1 {
+        return row_value(0, x);
+    }
+    let (r0, r1, k) = if y < 0 {
+        (0usize, 1usize, y as f64)
+    } else if y >= height as i32 {
+        (height - 1, height - 2, (y - height as i32 + 1) as f64)
+    } else {
+        return row_value(y as usize, x);
+    };
+    row_value(r0, x) + k * (row_value(r0, x) - row_value(r1, x))
+}
+
+fn downsample_half(source: &[f64], width: usize, height: usize) -> (usize, usize, Vec<f64>) {
+    const K: [f64; 5] = [0.05, 0.25, 0.4, 0.25, 0.05];
+    let cw = width.div_ceil(2);
+    let ch = height.div_ceil(2);
+    let mut out = vec![0.0; cw * ch];
+    for cy in 0..ch {
+        for cx in 0..cw {
+            let mut sum = 0.0;
+            for (dy, &ky) in K.iter().enumerate() {
+                let sy = 2 * cy as i32 + dy as i32 - 2;
+                for (dx, &kx) in K.iter().enumerate() {
+                    let sx = 2 * cx as i32 + dx as i32 - 2;
+                    sum += ky * kx * sample_linear_extend(source, width, height, sx, sy);
+                }
+            }
+            out[cy * cw + cx] = sum;
+        }
+    }
+    (cw, ch, out)
+}
+
+fn interpolate_chroma(
+    coarse: &[f64],
+    cw: usize,
+    ch: usize,
+    width: usize,
+    height: usize,
+) -> Vec<f64> {
+    let mut out = vec![0.0; width * height];
+    let sample = |cx: i32, cy: i32| -> f64 { sample_linear_extend(coarse, cw, ch, cx, cy) };
+    const CENTER: f64 = 10484.0 / 16384.0;
+    const AXIAL: f64 = 1311.0 / 16384.0;
+    const DIAG: f64 = 164.0 / 16384.0;
+    const MAIN: f64 = 6554.0 / 16384.0;
+    const SIDE: f64 = 819.0 / 16384.0;
+    for y in 0..height {
+        let cy = (y / 2) as i32;
+        let odd_y = (y & 1) != 0;
+        for x in 0..width {
+            let cx = (x / 2) as i32;
+            let odd_x = (x & 1) != 0;
+            let value = match (odd_x, odd_y) {
+                (false, false) => {
+                    CENTER * sample(cx, cy)
+                        + AXIAL
+                            * (sample(cx - 1, cy)
+                                + sample(cx + 1, cy)
+                                + sample(cx, cy - 1)
+                                + sample(cx, cy + 1))
+                        + DIAG
+                            * (sample(cx - 1, cy - 1)
+                                + sample(cx + 1, cy - 1)
+                                + sample(cx - 1, cy + 1)
+                                + sample(cx + 1, cy + 1))
+                }
+                (true, false) => {
+                    MAIN * (sample(cx, cy) + sample(cx + 1, cy))
+                        + SIDE
+                            * (sample(cx, cy - 1)
+                                + sample(cx + 1, cy - 1)
+                                + sample(cx, cy + 1)
+                                + sample(cx + 1, cy + 1))
+                }
+                (false, true) => {
+                    MAIN * (sample(cx, cy) + sample(cx, cy + 1))
+                        + SIDE
+                            * (sample(cx - 1, cy)
+                                + sample(cx - 1, cy + 1)
+                                + sample(cx + 1, cy)
+                                + sample(cx + 1, cy + 1))
+                }
+                (true, true) => {
+                    0.25 * (sample(cx, cy)
+                        + sample(cx + 1, cy)
+                        + sample(cx, cy + 1)
+                        + sample(cx + 1, cy + 1))
+                }
+            };
+            out[y * width + x] = value;
+        }
+    }
+    out
 }
 
 fn apply_reference_chroma_denoise(
@@ -624,16 +732,35 @@ fn apply_reference_chroma_denoise(
         let red = f64::from(pixel[0]);
         let green = f64::from(pixel[1]);
         let blue = f64::from(pixel[2]);
-        let y = 0.288_085_937_5 * red + 0.711_914_062_5 * green;
+        let y = 0.391_946_680_206 * red + 0.395_725_940_493 * green + 0.212_327_379_301 * blue;
         guide[index] = y;
-        first[index] = (red - y) * 0.702_331_961_591_220_8;
-        second[index] = (blue - y) * 0.25;
+        first[index] = 0.5 * red - 0.325_403_979_891 * green - 0.174_596_020_110 * blue;
+        second[index] = -0.248_800_497_761 * red - 0.251_199_502_239 * green + 0.5 * blue;
     }
-    first = median3x3_plane(&first, width, height);
-    second = median3x3_plane(&second, width, height);
+    let (cw, ch, coarse_y) = downsample_half(&guide, width, height);
+    let (_, _, coarse_c1) = downsample_half(&first, width, height);
+    let (_, _, coarse_c2) = downsample_half(&second, width, height);
+    let up_c1 = interpolate_chroma(&coarse_c1, cw, ch, width, height);
+    let up_c2 = interpolate_chroma(&coarse_c2, cw, ch, width, height);
+    let mut residual1: Vec<f64> = (0..count).map(|i| 0.5 * (first[i] - up_c1[i])).collect();
+    let mut residual2: Vec<f64> = (0..count).map(|i| 0.5 * (second[i] - up_c2[i])).collect();
+    let mut magnitudes: Vec<f64> = residual1
+        .iter()
+        .chain(residual2.iter())
+        .map(|value| value.abs())
+        .collect();
+    let middle = magnitudes.len() / 2;
+    if middle < magnitudes.len() {
+        magnitudes.select_nth_unstable_by(middle, |a, b| a.total_cmp(b));
+        if magnitudes[middle] < 0.001 {
+            return;
+        }
+    }
+    residual1 = median3x3_plane(&residual1, width, height);
+    residual2 = median3x3_plane(&residual2, width, height);
     let sigma = 0.006 * 0.5 * (1.25 - detail_fraction);
-    coring_plane(&mut first, sigma);
-    coring_plane(&mut second, sigma);
+    coring_plane(&mut residual1, sigma);
+    coring_plane(&mut residual2, sigma);
     let radius = noise_filter_radius(6.0);
     let range = 2.0 * color_fraction * 0.006;
     let range_coeff = -1.0 / (range * range);
@@ -645,23 +772,32 @@ fn apply_reference_chroma_denoise(
         spatial_coeff: 1.0 / 144.0,
         detail: srgb_linearize(detail_fraction),
     };
-    let horizontal = bilateral_chroma_axis(&guide, &first, &second, width, height, &filter, true);
-    let vertical = bilateral_chroma_axis(
-        &guide,
+    let horizontal =
+        bilateral_chroma_axis(&coarse_y, &coarse_c1, &coarse_c2, cw, ch, &filter, true);
+    let coarse_filtered = bilateral_chroma_axis(
+        &coarse_y,
         &horizontal.0,
         &horizontal.1,
-        width,
-        height,
+        cw,
+        ch,
         &filter,
         false,
     );
+    let filtered_up1: Vec<f64> = interpolate_chroma(&coarse_filtered.0, cw, ch, width, height)
+        .into_iter()
+        .map(|value| 0.25 * value)
+        .collect();
+    let filtered_up2: Vec<f64> = interpolate_chroma(&coarse_filtered.1, cw, ch, width, height)
+        .into_iter()
+        .map(|value| 0.25 * value)
+        .collect();
     for index in 0..count {
         let y = guide[index];
-        let c1 = vertical.0[index];
-        let c2 = vertical.1[index];
-        let red = y + 1.423_828_125 * c1;
-        let green = y - 0.576_171_875 * c1;
-        let blue = y + 4.0 * c2;
+        let c1 = 2.0 * residual1[index] + 4.0 * filtered_up1[index];
+        let c2 = 2.0 * residual2[index] + 4.0 * filtered_up2[index];
+        let red = y + 1.216_106_639_587_030_1 * c1;
+        let green = y - 1.204_492_582_842_580_8 * c1 - 0.845_253_981_034_146_7 * c2;
+        let blue = y + 1.575_345_241_397_361_9 * c2;
         pixels[index] = [
             clamp01(red) as f32,
             clamp01(green) as f32,

@@ -1180,7 +1180,12 @@ fn chromatic_endpoint_correction(lab: &[f64; 3]) -> [f64; 3] {
 /// Applies the calibrated embedded-profile color rendering used by the
 /// reference LinearRaw DNG path in place on a working ProPhoto linear image.
 pub fn apply_reference_dng_profile(image: &mut LinearImage) {
-    apply_reference_dng_profile_inner(image, true);
+    let (_, delta) = super::reference_dng_render::adaptive_exposure_parameters(image);
+    if delta <= 1.0e-5 {
+        apply_reference_dng_profile_inner(image, true);
+    } else {
+        super::reference_dng_render::apply_reference_dng_render(image);
+    }
 }
 
 /// Applies the profile response used when tone or color adjustments are active.

@@ -21,8 +21,7 @@ use c41_engine::pipeline::{
     apply_reference_black_and_white, apply_reference_color_grading, apply_reference_color_mixer,
     apply_reference_dng_profile, apply_reference_dng_profile_adjusted, apply_reference_effects,
     apply_reference_local_detail, apply_reference_noise_reduction, apply_reference_sharpening,
-    apply_reference_smooth_tone_correction, apply_reference_tone_model,
-    apply_reference_vibrance_saturation, apply_reference_white_balance,
+    apply_reference_tone_model, apply_reference_vibrance_saturation, apply_reference_white_balance,
 };
 use c41_engine::settings::{
     BitDepth, ColorSettings, CurvePoint, CurvesSettings, DitherMode, ProcessVersion,
@@ -439,9 +438,7 @@ fn main() -> ExitCode {
             apply_reference_black_and_white(&mut rendered.image, &settings.color.black_and_white);
             apply_reference_local_detail(&mut rendered.image, &settings.detail);
             apply_reference_sharpening(&mut rendered.image, &settings.detail.sharpening);
-            if !has_reference_adjustments {
-                apply_reference_smooth_tone_correction(&mut rendered.image);
-            }
+
             apply_reference_effects(&mut rendered.image, &settings.effects);
         }
         let output_bytes = if reference_prophoto && space == NamedSpace::ProPhoto {
