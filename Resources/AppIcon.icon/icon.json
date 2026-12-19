@@ -1,0 +1,106 @@
+{
+  "features": [
+    "refractivity",
+    "specular-location"
+  ],
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.62745,0.50980,0.86275,1.00000",
+          "srgb:0.52549,0.40392,0.76863,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.22745,0.16471,0.34118,1.00000",
+          "srgb:0.14118,0.10196,0.23137,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Front Film Strip",
+      "lighting": "combined",
+      "specular": true,
+      "specular-highlight-placement": "automatic",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.3,
+        "depth": 0.42
+      },
+      "blur-material": 0.35,
+      "translucency": {
+        "enabled": true,
+        "value": 0.1
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.42
+      },
+      "opacity": 1.0,
+      "layers": [
+        {
+          "name": "Front Film Strip artwork",
+          "image-name": "strip-1.svg",
+          "glass": true
+        }
+      ]
+    },
+    {
+      "name": "Rear Film Strip",
+      "lighting": "combined",
+      "specular": true,
+      "specular-highlight-placement": "outside",
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.18,
+        "depth": 0.3
+      },
+      "blur-material": 0.5,
+      "translucency": {
+        "enabled": true,
+        "value": 0.42
+      },
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.22
+      },
+      "opacity": 0.55,
+      "layers": [
+        {
+          "name": "Rear Film Strip artwork",
+          "image-name": "strip-2.svg",
+          "glass": true
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
