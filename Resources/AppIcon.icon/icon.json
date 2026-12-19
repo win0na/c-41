@@ -66,7 +66,7 @@
       "layers": [
         {
           "name": "Front Film Strip artwork",
-          "image-name": "strip-front.svg",
+          "image-name": "strip-1.svg",
           "glass": true
         }
       ]
@@ -78,7 +78,7 @@
       "specular-highlight-placement": "outside",
       "refractivity": {
         "enabled": true,
-        "strength": 0.2,
+        "strength": 0.18,
         "depth": 0.3
       },
       "blur-material": 0.5,
@@ -90,11 +90,11 @@
         "kind": "neutral",
         "opacity": 0.22
       },
-      "opacity": 0.58,
+      "opacity": 0.55,
       "layers": [
         {
           "name": "Rear Film Strip artwork",
-          "image-name": "strip-rear.svg",
+          "image-name": "strip-2.svg",
           "glass": true
         }
       ]
