@@ -301,7 +301,12 @@ fn apply_sharpening(image: &mut LinearImage, settings: &SharpeningSettings) {
             let clamped = mixed.clamp(mid - half, mid + half);
             let new_y = clamped + blend * (mixed - clamped);
             let delta = new_y - base_y1;
-            let diff = delta / (1.0 + 3.0 * delta.abs());
+            let rgb = encoded_rgb[index];
+            let spread = (rgb[0].max(rgb[1]).max(rgb[2]) - rgb[0].min(rgb[1]).min(rgb[2])).abs();
+            let neutral = 1.0 - ((spread - 0.01) / 0.03).clamp(0.0, 1.0);
+            let low_mid = ((0.60 - base_y1) / 0.05).clamp(0.0, 1.0);
+            let small = (-(delta / 0.0008).powi(2)).exp() * neutral * low_mid;
+            let diff = delta * (1.0 + 0.5 * small) / (1.0 + 3.0 * delta.abs());
             let clipped = base_y1 + diff;
             let shadow = (5.882_352_829 * base_y1.min(clipped) - 0.176_470_593).clamp(0.0, 1.0);
             let highlight = (-8.333_333_015 * base_y1 + 8.083_333_015).clamp(0.0, 1.0);
