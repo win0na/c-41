@@ -716,7 +716,335 @@ fn interpolate_chroma(
     out
 }
 
+fn ycc_from_working(pixel: [f64; 3]) -> [f64; 3] {
+    let red = pixel[0];
+    let green = pixel[1];
+    let blue = pixel[2];
+    [
+        0.391_946_680_206 * red + 0.395_725_940_493 * green + 0.212_327_379_301 * blue,
+        0.5 * red - 0.325_403_979_891 * green - 0.174_596_020_110 * blue,
+        -0.248_800_497_761 * red - 0.251_199_502_239 * green + 0.5 * blue,
+    ]
+}
+
+fn working_from_ycc(ycc: [f64; 3]) -> [f64; 3] {
+    let luma = ycc[0];
+    let first = ycc[1];
+    let second = ycc[2];
+    [
+        luma + 1.216_106_639_587_030_1 * first,
+        luma - 1.204_492_582_842_580_8 * first - 0.845_253_981_034_146_7 * second,
+        luma + 1.575_345_241_397_361_9 * second,
+    ]
+}
+
+fn phase_base_at(lp: &[[f64; 3]], lp_width: usize, sy: i32, sx: i32) -> [f64; 3] {
+    let jy = sy.div_euclid(2) + 20;
+    let jx = sx.div_euclid(2) + 20;
+    let py = sy.rem_euclid(2) as usize;
+    let px = sx.rem_euclid(2) as usize;
+    let at = |y: i32, x: i32| -> [f64; 3] { lp[(y as usize) * lp_width + x as usize] };
+    let center = at(jy, jx);
+    let north = at(jy - 1, jx);
+    let south = at(jy + 1, jx);
+    let west = at(jy, jx - 1);
+    let east = at(jy, jx + 1);
+    let north_east = at(jy - 1, jx + 1);
+    let north_west = at(jy - 1, jx - 1);
+    let south_east = at(jy + 1, jx + 1);
+    let south_west = at(jy + 1, jx - 1);
+    let mut out = [0.0f64; 3];
+    for channel in 0..3 {
+        out[channel] = match (py, px) {
+            (0, 0) => {
+                0.639_893 * center[channel]
+                    + 0.080_017 * (north[channel] + south[channel] + east[channel] + west[channel])
+                    + 0.010_010
+                        * (north_west[channel]
+                            + north_east[channel]
+                            + south_west[channel]
+                            + south_east[channel])
+            }
+            (0, 1) => {
+                0.400_024 * (center[channel] + east[channel])
+                    + 0.049_988
+                        * (north[channel]
+                            + north_east[channel]
+                            + south[channel]
+                            + south_east[channel])
+            }
+            (1, 0) => {
+                0.400_024 * (center[channel] + south[channel])
+                    + 0.049_988
+                        * (west[channel]
+                            + east[channel]
+                            + south_west[channel]
+                            + south_east[channel])
+            }
+            _ => 0.25 * (center[channel] + east[channel] + south[channel] + south_east[channel]),
+        };
+    }
+    out
+}
+
+fn chroma_highpass_is_negligible(pixels: &[[f32; 3]], width: usize, height: usize) -> bool {
+    let count = width * height;
+    if count == 0 {
+        return true;
+    }
+    let mut guide = vec![0.0f64; count];
+    let mut first = vec![0.0f64; count];
+    let mut second = vec![0.0f64; count];
+    for index in 0..count {
+        let pixel = pixels[index];
+        let red = f64::from(pixel[0]);
+        let green = f64::from(pixel[1]);
+        let blue = f64::from(pixel[2]);
+        guide[index] =
+            0.391_946_680_206 * red + 0.395_725_940_493 * green + 0.212_327_379_301 * blue;
+        first[index] = 0.5 * red - 0.325_403_979_891 * green - 0.174_596_020_110 * blue;
+        second[index] = -0.248_800_497_761 * red - 0.251_199_502_239 * green + 0.5 * blue;
+    }
+    let (coarse_width, coarse_height, _) = downsample_half(&guide, width, height);
+    let (_, _, coarse_first) = downsample_half(&first, width, height);
+    let (_, _, coarse_second) = downsample_half(&second, width, height);
+    let up_first = interpolate_chroma(&coarse_first, coarse_width, coarse_height, width, height);
+    let up_second = interpolate_chroma(&coarse_second, coarse_width, coarse_height, width, height);
+    let mut magnitudes = Vec::with_capacity(count * 2);
+    for index in 0..count {
+        magnitudes.push((0.5 * (first[index] - up_first[index])).abs());
+        magnitudes.push((0.5 * (second[index] - up_second[index])).abs());
+    }
+    let middle = magnitudes.len() / 2;
+    if middle >= magnitudes.len() {
+        return true;
+    }
+    magnitudes.select_nth_unstable_by(middle, |a, b| a.total_cmp(b));
+    magnitudes[middle] < 0.001
+}
+
 fn apply_reference_chroma_denoise(
+    pixels: &mut [[f32; 3]],
+    width: usize,
+    height: usize,
+    color: f64,
+    color_detail: f64,
+) {
+    let color_fraction = (color / 100.0).clamp(0.0, 1.0);
+    if color_fraction <= 0.0 || width == 0 || height == 0 {
+        return;
+    }
+    if chroma_highpass_is_negligible(pixels, width, height) {
+        return;
+    }
+    let detail_fraction = (color_detail / 100.0).clamp(0.0, 1.0);
+    let count = width * height;
+    let radius = 17usize;
+    let a9 = 1.0 / 144.0;
+    let q = if detail_fraction <= 0.040_449_936 {
+        detail_fraction / 12.92
+    } else {
+        ((detail_fraction + 0.055) * 0.947_867_298_578_199_1).powf(2.4)
+    };
+    let color_scale = (0.25 / color_fraction).powi(2);
+    let detail_scale = (0.75 / (1.25 - detail_fraction)).powi(2);
+    let scales = [
+        -10_724.288 * color_scale,
+        -18_246.548 * color_scale,
+        -6_303.129 * color_scale,
+    ];
+    let thresholds = [-402_664.5 * detail_scale, -139_097.3 * detail_scale];
+    let mut full = vec![[0.0f64; 3]; count];
+    for index in 0..count {
+        let pixel = pixels[index];
+        full[index] = ycc_from_working([
+            f64::from(pixel[0]),
+            f64::from(pixel[1]),
+            f64::from(pixel[2]),
+        ]);
+    }
+    let lp_width = width.div_ceil(2) + 39;
+    let lp_height = height.div_ceil(2) + 39;
+    let kernel = [0.05f64, 0.25, 0.4, 0.25, 0.05];
+    let mut lp = vec![[0.0f64; 3]; lp_width * lp_height];
+    for jy in 0..lp_height {
+        let center_y = 2 * jy as i32 - 40;
+        for jx in 0..lp_width {
+            let center_x = 2 * jx as i32 - 40;
+            let mut accumulation = [0.0f64; 3];
+            for (dy, wy) in kernel.iter().enumerate() {
+                let y = (center_y + dy as i32 - 2).clamp(0, height as i32 - 1) as usize;
+                for (dx, wx) in kernel.iter().enumerate() {
+                    let x = (center_x + dx as i32 - 2).clamp(0, width as i32 - 1) as usize;
+                    let weight = wy * wx;
+                    let source = full[y * width + x];
+                    for channel in 0..3 {
+                        accumulation[channel] += weight * source[channel];
+                    }
+                }
+            }
+            lp[jy * lp_width + jx] = accumulation;
+        }
+    }
+    let hp_width = width + 10;
+    let hp_height = height + 10;
+    let mut high_pass = vec![[0.0f64; 2]; hp_width * hp_height];
+    for d_y in 0..hp_height {
+        let source_y = d_y as i32 - 6;
+        let clamped_y = source_y.clamp(0, height as i32 - 1) as usize;
+        for d_x in 0..hp_width {
+            let source_x = d_x as i32 - 6;
+            let clamped_x = source_x.clamp(0, width as i32 - 1) as usize;
+            let base = phase_base_at(&lp, lp_width, source_y, source_x);
+            let source = full[clamped_y * width + clamped_x];
+            high_pass[d_y * hp_width + d_x] = [
+                0.5 + 0.5 * (source[1] - base[1]),
+                0.5 + 0.5 * (source[2] - base[2]),
+            ];
+        }
+    }
+    let mut ranked = vec![[0.0f64; 2]; count];
+    for y in 0..height {
+        for x in 0..width {
+            for channel in 0..2 {
+                let mut values = [0.0f64; 9];
+                let mut slot = 0usize;
+                for dy in 0..3 {
+                    for dx in 0..3 {
+                        values[slot] = high_pass[(y + 5 + dy) * hp_width + (x + 5 + dx)][channel];
+                        slot += 1;
+                    }
+                }
+                values.sort_by(|a, b| a.total_cmp(b));
+                let median = values[4];
+                let saturated = median.clamp(0.0, 1.0);
+                let delta = saturated - 0.5;
+                let factor = (1.0 - (delta * delta * thresholds[channel]).exp()).max(0.0);
+                ranked[y * width + x][channel] = 0.5 + (median - 0.5) * factor;
+            }
+        }
+    }
+    let final_min = 19i32;
+    let final_max_y = 20 + (height as i32 - 1).div_euclid(2) + 1;
+    let final_max_x = 20 + (width as i32 - 1).div_euclid(2) + 1;
+    let r_min = final_min - radius as i32;
+    let r_max = final_max_y + radius as i32;
+    let temp_rows = (r_max - r_min + 1) as usize;
+    let final_cols = (final_max_x - final_min + 1) as usize;
+    let mut ring = [0.0f64; 18];
+    for (k, value) in ring.iter_mut().enumerate() {
+        let offset = k as f64;
+        let scaled = offset * offset * a9;
+        *value = 0.2 * (scaled + (1.0 - scaled) * q);
+    }
+    let mut horizontal = vec![[0.0f64; 3]; temp_rows * final_cols];
+    for (row_index, center_y) in (r_min..=r_max).enumerate() {
+        for (column_index, center_x) in (final_min..=final_max_x).enumerate() {
+            let center = lp[center_y as usize * lp_width + center_x as usize];
+            let guide = center[0];
+            let first = center[1];
+            let second = center[2];
+            let mut numerator_first = first;
+            let mut denominator_first = 1.0f64;
+            let mut numerator_second = second;
+            let mut denominator_second = 1.0f64;
+            for (k, weight) in ring.iter().enumerate() {
+                for sign in [-1i32, 1] {
+                    let neighbor_x = center_x + sign * k as i32;
+                    let neighbor = lp[center_y as usize * lp_width + neighbor_x as usize];
+                    let delta_guide = guide - neighbor[0];
+                    let delta_first = first - neighbor[1];
+                    let delta_second = second - neighbor[2];
+                    let guide_weight = (1.0 + scales[0] * delta_guide * delta_guide)
+                        .max(0.0)
+                        .powi(3);
+                    let first_weight = (1.0 + scales[1] * delta_first * delta_first)
+                        .max(0.0)
+                        .powi(3);
+                    let second_weight = (1.0 + scales[2] * delta_second * delta_second)
+                        .max(0.0)
+                        .powi(3);
+                    let weight_first = weight * guide_weight * first_weight;
+                    let weight_second = weight * guide_weight * second_weight;
+                    numerator_first += weight_first * neighbor[1];
+                    denominator_first += weight_first;
+                    numerator_second += weight_second * neighbor[2];
+                    denominator_second += weight_second;
+                }
+            }
+            horizontal[row_index * final_cols + column_index] = [
+                guide,
+                numerator_first / denominator_first,
+                numerator_second / denominator_second,
+            ];
+        }
+    }
+    let mut low_pass_filtered = vec![[0.0f64; 3]; lp_width * lp_height];
+    for center_y in final_min..=final_max_y {
+        let center_row = (center_y - r_min) as usize;
+        for (column_index, center_x) in (final_min..=final_max_x).enumerate() {
+            let center = horizontal[center_row * final_cols + column_index];
+            let guide = center[0];
+            let first = center[1];
+            let second = center[2];
+            let mut numerator_first = first;
+            let mut denominator_first = 1.0f64;
+            let mut numerator_second = second;
+            let mut denominator_second = 1.0f64;
+            for (k, weight) in ring.iter().enumerate() {
+                for sign in [-1i32, 1] {
+                    let neighbor_row = (center_row as i32 + sign * k as i32) as usize;
+                    let neighbor = horizontal[neighbor_row * final_cols + column_index];
+                    let delta_guide = guide - neighbor[0];
+                    let delta_first = first - neighbor[1];
+                    let delta_second = second - neighbor[2];
+                    let guide_weight = (1.0 + scales[0] * delta_guide * delta_guide)
+                        .max(0.0)
+                        .powi(3);
+                    let first_weight = (1.0 + scales[1] * delta_first * delta_first)
+                        .max(0.0)
+                        .powi(3);
+                    let second_weight = (1.0 + scales[2] * delta_second * delta_second)
+                        .max(0.0)
+                        .powi(3);
+                    let weight_first = weight * guide_weight * first_weight;
+                    let weight_second = weight * guide_weight * second_weight;
+                    numerator_first += weight_first * neighbor[1];
+                    denominator_first += weight_first;
+                    numerator_second += weight_second * neighbor[2];
+                    denominator_second += weight_second;
+                }
+            }
+            low_pass_filtered[center_y as usize * lp_width + center_x as usize] = [
+                guide,
+                numerator_first / denominator_first,
+                numerator_second / denominator_second,
+            ];
+        }
+    }
+    for y in 0..height {
+        for x in 0..width {
+            let base = phase_base_at(&low_pass_filtered, lp_width, y as i32, x as i32);
+            let high = ranked[y * width + x];
+            let filtered = [full[y * width + x][0], base[1], base[2]];
+            let chroma = [
+                filtered[0],
+                filtered[1] + (2.0 * high[0] - 1.0),
+                filtered[2] + (2.0 * high[1] - 1.0),
+            ];
+            let output = working_from_ycc(chroma);
+            let index = y * width + x;
+            pixels[index] = [
+                clamp01(output[0]) as f32,
+                clamp01(output[1]) as f32,
+                clamp01(output[2]) as f32,
+            ];
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn apply_reference_chroma_denoise_legacy(
     pixels: &mut [[f32; 3]],
     width: usize,
     height: usize,
