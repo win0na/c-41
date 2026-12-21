@@ -342,6 +342,12 @@ fn enhanced_rgb_tone(input: [f64; 3]) -> [f64; 3] {
     output
 }
 
+#[inline]
+pub(super) fn render_working_pixel(work: [f64; 3], floor: f64, delta: f64) -> [f64; 3] {
+    let linear = linear_from_work(work).map(|value| black_subtract_curve(value, floor, delta));
+    enhanced_rgb_tone(linear)
+}
+
 /// Applies the clean-room generic DNG render to working linear pixels.
 pub fn apply_reference_dng_render(image: &mut LinearImage) {
     let (floor, delta) = adaptive_exposure_parameters(image);
@@ -353,8 +359,7 @@ pub fn apply_reference_dng_render(image: &mut LinearImage) {
                 0.0
             }
         });
-        let linear = linear_from_work(work).map(|value| black_subtract_curve(value, floor, delta));
-        let toned = enhanced_rgb_tone(linear);
+        let toned = render_working_pixel(work, floor, delta);
         *pixel = toned.map(|value| value.clamp(0.0, 1.0) as f32);
     }
 }
