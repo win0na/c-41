@@ -1,4 +1,4 @@
-<p align="center"><img src="Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" alt="C-41" width="128"></p>
+<p align="center"><img src="Resources/AppIconWeb.png" alt="C-41" width="128"></p>
 
 <h1 align="center">C-41</h1>
 
