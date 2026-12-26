@@ -1180,7 +1180,12 @@ fn chromatic_endpoint_correction(lab: &[f64; 3]) -> [f64; 3] {
 /// Applies the calibrated embedded-profile color rendering used by the
 /// reference LinearRaw DNG path in place on a working ProPhoto linear image.
 pub fn apply_reference_dng_profile(image: &mut LinearImage) {
-    apply_reference_dng_profile_inner(image, true);
+    let (floor, delta) = super::reference_dng_render::adaptive_exposure_parameters(image);
+    if delta <= 1.0e-5 {
+        apply_reference_dng_profile_inner(image, true, floor, delta);
+    } else {
+        super::reference_dng_render::apply_reference_dng_render(image);
+    }
 }
 
 /// Applies the profile response used when tone or color adjustments are active.
@@ -1188,10 +1193,15 @@ pub fn apply_reference_dng_profile(image: &mut LinearImage) {
 /// The calibrated adjustment models are anchored to the unblended chromatic
 /// profile, so near-neutral profile blending is reserved for the base path.
 pub fn apply_reference_dng_profile_adjusted(image: &mut LinearImage) {
-    apply_reference_dng_profile_inner(image, false);
+    apply_reference_dng_profile_inner(image, false, 0.005, 0.0);
 }
 
-fn apply_reference_dng_profile_inner(image: &mut LinearImage, near_neutral: bool) {
+fn apply_reference_dng_profile_inner(
+    image: &mut LinearImage,
+    near_neutral: bool,
+    floor: f64,
+    delta: f64,
+) {
     for pixel in &mut image.pixels {
         let spread =
             (pixel[0].max(pixel[1]).max(pixel[2]) - pixel[0].min(pixel[1]).min(pixel[2])).abs();
@@ -1217,6 +1227,18 @@ fn apply_reference_dng_profile_inner(image: &mut LinearImage, near_neutral: bool
             f64::from(pixel[2]),
         ];
         let lab = work_to_lab(work);
+        if near_neutral {
+            let chroma = lab[1].hypot(lab[2]);
+            if chroma < 20.0 {
+                let toned = super::reference_dng_render::render_working_pixel(work, floor, delta);
+                *pixel = [
+                    toned[0].clamp(0.0, 1.0) as f32,
+                    toned[1].clamp(0.0, 1.0) as f32,
+                    toned[2].clamp(0.0, 1.0) as f32,
+                ];
+                continue;
+            }
+        }
         let l = (lab[0] - 50.0) / 50.0;
         let a = lab[1] / 100.0;
         let b = lab[2] / 100.0;

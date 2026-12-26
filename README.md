@@ -1,4 +1,6 @@
-# C-41
+<p align="center"><img src="Resources/AppIconWeb.png" alt="C-41" width="128"></p>
+
+<h1 align="center">C-41</h1>
 
 [![CI](https://github.com/win0na/c-41/actions/workflows/ci.yml/badge.svg)](https://github.com/win0na/c-41/actions/workflows/ci.yml)
 

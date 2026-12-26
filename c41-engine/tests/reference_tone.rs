@@ -93,8 +93,9 @@ fn exposure_changes_midtones_while_keeping_endpoints() {
     for pair in rendered.pixels.windows(2) {
         assert!(pair[0][0] <= pair[1][0]);
     }
-    for index in 1..5 {
-        assert!(rendered.pixels[index][0] > neutral_ramp().pixels[index][0]);
+    let ramp = neutral_ramp();
+    for (index, pixel) in rendered.pixels.iter().enumerate().take(5).skip(1) {
+        assert!(pixel[0] > ramp.pixels[index][0]);
     }
 }
 
